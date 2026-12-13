@@ -1,0 +1,30 @@
+[package]
+name = "xuan"
+version = "0.1.0"
+edition = "2024"
+
+[workspace]
+members = ["overlay"]
+
+[dependencies]
+anyhow = "1.0.105"
+axum = { version = "0.8", features = ["ws"] }
+base64 = "0.23.1"
+cpal = "0.18"
+dotenvy = "0.15.7"
+futures-util = "0.3.34"
+reqwest = { version = "0.13", default-features = false, features = ["json", "stream", "native-tls", "http2"] }
+serde = { version = "1.0.230", features = ["derive", "rc"] }
+serde_json = "1.0.157"
+tokio = { version = "1.54.2", features = ["full"] }
+tokio-tungstenite = { version = "0.30", features = ["native-tls"] }
+tokio-util = "0.7.20"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+
+[dev-dependencies]
+tokio = { version = "1.54.2", features = ["test-util", "macros", "rt"] }
