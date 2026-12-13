@@ -1,0 +1,19 @@
+# Build output
+/target/
+/overlay/gen/
+
+# Secrets: real keys live in .env, which is never committed. Copy .env.example to start.
+.env
+.env.*
+!.env.example
+
+# Test audio and local scratch
+*.wav
+*.pcm
+*.log
+
+# OS and editor files
+.DS_Store
+.idea/
+.vscode/
+*.swp
