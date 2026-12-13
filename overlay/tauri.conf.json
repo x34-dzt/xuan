@@ -1,0 +1,31 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "xuan",
+  "version": "0.1.0",
+  "identifier": "dev.xuan.overlay",
+  "build": { "frontendDist": "ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "security": { "csp": null },
+    "windows": [
+      {
+        "label": "main",
+        "title": "xuan",
+        "width": 420,
+        "height": 300,
+        "minWidth": 280,
+        "minHeight": 140,
+        "visible": false,
+        "transparent": true,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "visibleOnAllWorkspaces": true,
+        "skipTaskbar": true,
+        "resizable": true,
+        "shadow": true,
+        "windowEffects": { "effects": ["hudWindow"], "state": "active", "radius": 14 }
+      }
+    ]
+  },
+  "bundle": { "active": false, "icon": ["icons/icon.png"] }
+}
