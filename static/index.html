@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>xuan · live subtitles</title>
+<style>
+  :root { color-scheme: dark; --bg:#111; --fg:#eee; --dim:#8a8a8a; --line:#262626; --accent:#4ade80; --err:#f87171; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 Inter, -apple-system, system-ui, sans-serif; }
+  header { position:sticky; top:0; display:flex; align-items:center; gap:14px; padding:14px 24px; background:var(--bg); border-bottom:1px solid var(--line); z-index:1; }
+  h1 { font-size:16px; margin:0; font-weight:600; }
+  #status { color:var(--dim); font-size:13px; display:flex; align-items:center; gap:6px; }
+  #status::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--dim); }
+  #status.on::before { background:var(--accent); box-shadow:0 0 8px var(--accent); }
+  button { margin-left:auto; padding:8px 18px; border-radius:8px; border:0; font:600 14px inherit; cursor:pointer; background:var(--accent); color:#06210f; }
+  button.stop { background:#333; color:var(--fg); }
+  main { max-width:860px; margin:0 auto; padding:16px 24px 220px; }
+  .line { padding:12px 0; border-bottom:1px solid var(--line); }
+  .zh { color:var(--dim); font-size:14px; }
+  .who { display:inline-block; min-width:28px; margin-right:6px; font-size:12px; font-weight:600; color:#60a5fa; }
+  .en { font-size:19px; margin-top:2px; }
+  .en.pending { color:var(--dim); }
+  .ms { color:#555; font-size:12px; margin-left:8px; }
+  .error { color:var(--err); font-size:13px; padding:8px 0; }
+  #overlay { position:fixed; left:0; right:0; bottom:0; padding:18px 24px 26px; background:linear-gradient(transparent, rgba(0,0,0,.92) 30%); text-align:center; pointer-events:none; }
+  #live-zh { color:var(--dim); font-size:15px; min-height:22px; }
+  #live-en { font-size:28px; font-weight:600; min-height:40px; text-shadow:0 2px 6px #000; }
+</style>
+</head>
+<body>
+<header>
+  <h1>xuan</h1>
+  <span id="status">connecting…</span>
+  <button id="toggle">Start</button>
+</header>
+<main id="lines"></main>
+<div id="overlay"><div id="live-zh"></div><div id="live-en"></div></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const lines = new Map();
+let running = false, ws;
+
+function speaker(id) {
+  const n = /_(\d+)$/.exec(id);
+  return n ? `S${+n[1] + 1}` : id;
+}
+
+function row(id) {
+  let r = lines.get(id);
+  if (!r) {
+    const el = document.createElement("div");
+    el.className = "line";
+    el.innerHTML = '<div class="zh"><span class="who"></span><span class="text"></span></div><div class="en pending"></div>';
+    $("lines").append(el);
+    r = { el, zh: el.querySelector(".text"), who: el.querySelector(".who"), en: el.querySelector(".en") };
+    lines.set(id, r);
+    // Keep memory and layout cost flat in long sessions.
+    while (lines.size > 400) {
+      const [oldest, old] = lines.entries().next().value;
+      old.el.remove();
+      lines.delete(oldest);
+    }
+  }
+  return r;
+}
+
+function follow() {
+  if (innerHeight + scrollY >= document.body.scrollHeight - 300) scrollTo(0, document.body.scrollHeight);
+}
+
+function setRunning(on, detail) {
+  running = on;
+  $("status").textContent = detail;
+  $("status").classList.toggle("on", on);
+  $("toggle").textContent = on ? "Stop" : "Start";
+  $("toggle").classList.toggle("stop", on);
+}
+
+const handlers = {
+  status({ running, detail }) {
+    if (running && detail !== "listening") { lines.clear(); $("lines").innerHTML = ""; $("live-en").textContent = ""; }
+    setRunning(running, detail);
+  },
+  partial({ text }) { $("live-zh").textContent = text; },
+  draft({ text }) { if (text) $("live-en").textContent = text; },
+  committed({ id, zh }) { row(id).zh.textContent = zh; $("live-zh").textContent = ""; follow(); },
+  speaker({ id, speaker: s }) { row(id).who.textContent = speaker(s); },
+  delta({ id, text }) {
+    const r = row(id);
+    r.en.textContent = (r.en.dataset.live ?? "") + text;
+    r.en.dataset.live = r.en.textContent;
+    $("live-en").textContent = r.en.textContent;
+  },
+  translated({ id, en, first_token_ms, total_ms, provider }) {
+    const r = row(id);
+    r.en.textContent = en;
+    r.en.classList.remove("pending");
+    const ms = document.createElement("span");
+    ms.className = "ms";
+    ms.textContent = `${first_token_ms} / ${total_ms} ms${provider ? ` · ${provider}` : ""}`;
+    r.en.append(ms);
+    $("live-en").textContent = en;
+    follow();
+  },
+  error({ message }) {
+    const el = document.createElement("div");
+    el.className = "error";
+    el.textContent = message;
+    $("lines").append(el);
+    const errors = $("lines").querySelectorAll(".error");
+    for (let i = 0; i < errors.length - 20; i++) errors[i].remove();
+    follow();
+  },
+};
+
+function connect() {
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onmessage = (e) => { const ev = JSON.parse(e.data); handlers[ev.type]?.(ev); };
+  ws.onclose = () => { setRunning(false, "disconnected, retrying…"); setTimeout(connect, 1000); };
+}
+
+$("toggle").onclick = () => ws?.readyState === 1 && ws.send(running ? "stop" : "start");
+connect();
+</script>
+</body>
+</html>
