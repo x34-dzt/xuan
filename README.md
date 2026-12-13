@@ -4,22 +4,9 @@ Real-time subtitles for whatever your Mac is playing: video calls, YouTube, Disc
 Chinese speech becomes English (or English becomes Simplified Chinese) in a small floating
 window, about a third of a second after each sentence ends.
 
-```
-╭──────────────────────────────────────────────────────╮
-│ ⠿ xuan  03:42  ◔ 362 ms   [■ Stop] A− A+ 中  🗑  ✕  │
-├──────────────────────────────────────────────────────┤
-│ S1 你有什么话想说？                                    │
-│ Is there anything you want to say?                    │
-│                                                        │
-│ S2 说实话，我他妈的终于解脱了！                          │
-│ Honestly, I'm fucking relieved to be free!            │
-│                                                        │
-│ ● 不过说真的，我会                                     │
-│ But seriously, I'll…                                  │
-├──────────────────────────────────────────────────────┤
-│ ElevenLabs 36,103 credits · ~18 h   ✓ cerebras ✓ groq │
-╰──────────────────────────────────────────────────────╯
-```
+<p align="center">
+  <img src="docs/overlay.png" alt="xuan overlay showing Chinese lines with English subtitles" width="420">
+</p>
 
 ## What it does
 
@@ -37,7 +24,7 @@ window, about a third of a second after each sentence ends.
 ## How it works
 
 ```
-system audio ──► 16 kHz chunks ──► ElevenLabs Scribe Realtime ──► sentence (中文)
+system audio ──► 16 kHz chunks ──► ElevenLabs Scribe Realtime ──► sentence (text)
  (Core Audio tap)   (every 50 ms)    (WebSocket, speaker labels)        │
                                                                         ▼
        overlay / terminal / web page  ◄── streamed English ◄── Cerebras → Groq fallback
