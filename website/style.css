@@ -127,11 +127,17 @@ h1 .w,.lang { display:inline-block }
 .float[data-mode=caption] { left:calc(20px + var(--call) / 2 - 290px); top:calc(100% - 208px); width:580px; height:100px }
 .float.dragging { transition:none }
 .float iframe { display:block; width:100%; height:100%; border:0; border-radius:inherit }
+/* Homepage: the window alone on the stage, with speech drawn on either side of it. */
+.desk.bare { width:100%; height:clamp(340px,42vh,460px); border-radius:0; background:none; box-shadow:none; overflow:visible }
+.bare .float { --w:min(640px,100% - 160px); left:calc(50% - var(--w) / 2); top:8px; width:var(--w); height:calc(100% - 16px) }
+.bare .float[data-mode=caption] { --w:min(760px,100% - 160px); left:calc(50% - var(--w) / 2); top:calc(50% - 50px); height:100px }
+.wave { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
 #restore { position:absolute; inset:0; width:100%; border-radius:inherit; background:var(--stage-2); color:var(--fg-2); font-weight:500 }
 #restore:hover { color:var(--fg) }
 
 .demo-bar { display:flex; align-items:center; gap:12px; width:min(100% - 2 * var(--pad),var(--wrap)); margin-top:16px; font-size:13px }
 .demo-note { margin-left:auto; color:var(--fg-3) }
+.demo-bar.centred { justify-content:center; flex-wrap:wrap }
 .seg { position:relative; display:grid; grid-template-columns:1fr 1fr; padding:3px; border-radius:10px; background:var(--wash); box-shadow:inset 0 0 0 1px var(--hair) }
 .seg::before { content:''; position:absolute; inset:3px 50% 3px 3px; border-radius:7px; background:rgb(242 243 238 / .12); box-shadow:inset 0 1px 0 rgb(255 255 255 / .07); transition:transform .36s var(--ease) }
 .seg[data-on="1"]::before { transform:translateX(100%) }
@@ -332,6 +338,10 @@ h1 .w,.lang { display:inline-block }
   .tiles { grid-template-columns:1fr; grid-template-rows:1fr 1fr }
   .float { left:12px; top:56px; width:calc(100% - 24px); height:380px }
   .float[data-mode=caption] { left:12px; top:calc(100% - 208px); width:calc(100% - 24px); height:108px }
+  .desk.bare { width:calc(100% - 2 * var(--pad)); height:400px }
+  .bare .float { left:0; top:0; width:100%; height:100% }
+  .bare .float[data-mode=caption] { left:0; top:calc(50% - 54px); width:100%; height:108px }
+  .wave { display:none }
   .demo-bar { flex-wrap:wrap }
   .demo-bar .quiet:first-of-type { margin-left:0 }
   .btn { min-width:0 }

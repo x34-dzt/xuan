@@ -60,7 +60,7 @@ function whenSeen(element, callback, margin = '0px 0px -12% 0px') {
 }
 $$('[data-reveal]').forEach(element => whenSeen(element, () => element.classList.add('in')));
 
-// ---- demo stage: the overlay floats over a mock call and plays a sample dialogue ----
+// ---- demo stage: the overlay floats on the stage and plays a sample dialogue ----
 // Every frame marked data-demo plays in step. The one on the stage reports back and can be moved.
 const desk = $('.desk');
 const float = $('#float');
@@ -75,6 +75,7 @@ const tiles = $$('.tile');
 let playing = false;
 let reverse = false;
 let offset = {x: 0, y: 0};
+let again;
 
 function command(action) {
   if (restore) restore.hidden = true;
@@ -97,6 +98,7 @@ function settle() {
 addEventListener('message', event => {
   const status = event.data?.preview;
   if (!status || event.source !== lead.contentWindow) return;
+  document.dispatchEvent(new CustomEvent('demo', {detail: event.data}));
   if (status === 'phase') {
     for (const tile of tiles) {
       tile.classList.toggle('speaking', event.data.phase === 'speaking' && +tile.dataset.speaker === event.data.speaker);
@@ -122,6 +124,9 @@ addEventListener('message', event => {
     $('span', play).textContent = (playing ? 'Pause' : status === 'paused' ? 'Resume' : 'Play') + noun;
     $('use', play).setAttribute('href', playing ? '#i-pause' : '#i-play');
     if (restore) restore.hidden = status !== 'closed';
+    // The demo runs on a loop: when the dialogue ends it starts again. Only Pause or closing the window stops it.
+    clearTimeout(again);
+    if (status === 'ended') again = setTimeout(() => command('replay'), 2400);
     if (!playing) tiles.forEach(tile => tile.classList.remove('speaking'));
   }
 });
@@ -133,7 +138,8 @@ play.onclick = () => {
   command(playing ? 'pause' : 'start');
   if (!playing && float.getBoundingClientRect().bottom > innerHeight) float.scrollIntoView({block: 'center'});
 };
-$('#replay').onclick = () => command('replay');
+const replayButton = $('#replay');
+if (replayButton) replayButton.onclick = () => command('replay');
 if (restore) restore.onclick = () => command('start');
 layout.onclick = event => {
   const button = event.target.closest('button');
@@ -157,10 +163,10 @@ if (appearance) {
   };
 }
 
-// Play once after the entrance, if the visitor is still looking at the hero.
+// Start playing after the entrance.
 addEventListener('load', () => {
   if (reduced.matches) return;
   setTimeout(() => {
-    if (!playing && !document.hidden && scrollY < innerHeight / 2) command('start');
+    if (!playing) command('start');
   }, 1700);
 });
