@@ -1,33 +1,34 @@
 # xuan
 
-Real-time subtitles for whatever your Mac is playing: video calls, YouTube, Discord, anything.
-Chinese speech becomes English (or English becomes Simplified Chinese) in a small floating
-window, about a third of a second after each sentence ends.
+Real-time translated subtitles for system audio: video calls, YouTube, Discord, and other apps.
+Xuan translates Chinese speech into English or English speech into Simplified Chinese in an
+always-on-top desktop overlay.
 
 <p align="center">
-  <img src="docs/overlay.png" alt="xuan overlay showing Chinese lines with English subtitles" width="420">
+  <img src="docs/overlay.png" alt="Dark Xuan overlay translating Chinese speech into English" width="400">
+  <img src="docs/overlay-light.png" alt="Light Xuan overlay translating English speech into Simplified Chinese" width="400">
 </p>
+
+<p align="center"><em>Both translation directions, shown with example dialogue in the current overlay.</em></p>
 
 ## What it does
 
-- **Listens to system audio, not your microphone.** It taps what the Mac sends to the
-  speakers or headphones, so your own voice and room noise are never picked up.
-- **Translates like a subtitler, not word for word.** Natural word order, idioms by meaning,
-  the same tone and intensity. Swearing is translated, not censored.
-- **Live drafts.** A gray translation appears while someone is still talking; the final
-  line replaces it when the sentence ends.
-- **Knows who is speaking.** Speakers are labeled S1, S2, ... and the previous lines go
-  along as context, so a reply is translated knowing what it answers.
-- **Doesn't break.** Rate limits fail over to a second provider, dropped connections
-  reconnect on their own, and the footer warns before credits or daily limits run out.
+- **Two translation directions.** Choose Chinese → English or English → Simplified Chinese in `.env`.
+- **System audio capture.** Listen to audio playing through the default speakers or headphones.
+- **Live drafts and streaming translations.** Read provisional subtitles while someone is speaking, followed by the finalized translation.
+- **Conversation context.** Speaker labels and recent dialogue help preserve meaning, tone, and continuity.
+- **Uncensored translations.** Profanity, insults, and adult language are translated faithfully in both directions, preserving the original tone and intensity without masking or censorship.
+- **Floating overlay.** Switch between transcript history and compact caption mode. Choose light, dark, or system appearance, adjust text size, and optionally show the original speech.
+- **Reading controls.** Scroll back through recent dialogue and jump to the latest subtitle when ready.
+- **Resilience and status.** Automatic provider failover, reconnects, latency indicators, credit estimates, and warnings.
 
 ## How it works
 
 ```
 system audio ──► 16 kHz chunks ──► ElevenLabs Scribe Realtime ──► sentence (text)
- (Core Audio tap)   (every 50 ms)    (WebSocket, speaker labels)        │
+ (system loopback)   (every 50 ms)    (WebSocket, speaker labels)        │
                                                                         ▼
-       overlay / terminal / web page  ◄── streamed English ◄── Cerebras → Groq fallback
+       overlay / terminal / web page  ◄── streamed translation ◄── Cerebras → Groq fallback
 ```
 
 | Stage | Typical time |
@@ -37,13 +38,13 @@ system audio ──► 16 kHz chunks ──► ElevenLabs Scribe Realtime ──
 | First translated word (Cerebras, from India) | ~360 ms |
 | First translated word (Groq) | ~155 ms |
 
-Measured on real runs: English starts appearing about **0.8 s after someone stops talking**,
+Measured on Chinese-to-English runs: translated text starts appearing about **0.8 s after someone stops talking**,
 and drafts show up while they are still speaking.
 
 ## Requirements
 
-- macOS 14.6 or later (system-audio capture uses a Core Audio process tap)
-- Rust 1.85+ (`rustup`)
+- macOS 14.6 or later for system-audio capture. The x86-64 Windows desktop build also exists, with live Windows runtime verification pending.
+- Current stable Rust toolchain (`rustup`) for building from source.
 - API keys:
   - [ElevenLabs](https://elevenlabs.io) for speech-to-text (Scribe Realtime)
   - [Cerebras](https://cloud.cerebras.ai) and/or [Groq](https://console.groq.com) for translation
@@ -65,9 +66,25 @@ cp .env.example .env      # then fill in your keys
 ./run.sh
 ```
 
-Press **Record**, play something, press **Stop** when done. Drag it by the `⠿` handle,
-resize from the edges, change text size with **A− / A+** (or ⌘− / ⌘+), hide the source
-text with **中**.
+Press **Record**, play speech through your speakers or headphones, and press **Stop** when done.
+Drag the header to move the overlay and resize it from the corners. Open the **⋯** menu to
+change appearance, text size, source-text visibility, or caption mode. Use ⌘− / ⌘+ on macOS
+or Ctrl− / Ctrl+ on Windows to adjust text size. Caption mode retains the listening session
+and can expand back into the transcript.
+
+### Translation direction
+
+Set one of these in `.env` before launching the app:
+
+```dotenv
+LANGUAGE_PAIR=zh-en  # Chinese speech → English subtitles
+```
+
+```dotenv
+LANGUAGE_PAIR=en-zh  # English speech → Simplified Chinese subtitles
+```
+
+The overlay header shows the configured direction. Restart the app after changing it.
 
 **Terminal**:
 
@@ -92,12 +109,43 @@ Everything is set in `.env`; [`.env.example`](.env.example) lists every option. 
 | Setting | Default | What it does |
 |---|---|---|
 | `LANGUAGE_PAIR` | `zh-en` | `zh-en` (Chinese → English) or `en-zh` (English → Simplified Chinese) |
-| `TRANSLATE_PROVIDER` | `groq` | Primary translator |
-| `TRANSLATE_FALLBACK` | | Providers to try when the primary is rate-limited or down |
-| `DRAFT_PROVIDER` | last provider | Where live drafts go, so they don't spend the primary's budget |
+| `TRANSLATE_PROVIDER` | `cerebras` in example config | Primary translator (defaults to Groq when unset) |
+| `TRANSLATE_FALLBACK` | `groq` in example config | Providers to try when the primary is rate-limited or down |
+| `DRAFT_PROVIDER` | `cerebras` in example config | Where live drafts go, so they don't spend the primary's budget |
 | `LIVE_DRAFTS` | `true` | Translate while someone is still speaking |
 | `ELEVENLABS_STT_MODEL` | `scribe_v3_live` | `scribe_v2_realtime` is ~150 ms faster but less accurate and has no speaker labels |
 | `VAD_SILENCE_SECS` | `0.4` | Pause that ends a sentence; lower is faster, higher splits less |
+
+## Desktop builds
+
+macOS packaging (locally signed app):
+
+```bash
+./package-macos.sh
+```
+
+The ZIP is created at `dist/xuan-macos.zip`. Configure an adjacent `.env` with your own credentials when
+running on another Mac. If prompted, grant system audio recording permission.
+
+Windows x86-64 cross-compilation from macOS requires the installed Rust target and
+`cargo-xwin`. Review the Microsoft SDK license before accepting it:
+
+```bash
+rustup target add x86_64-pc-windows-msvc
+cargo install cargo-xwin
+XWIN_ACCEPT_LICENSE=1 cargo xwin build --release -p xuan-overlay --target x86_64-pc-windows-msvc
+```
+
+The executable is under `target/x86_64-pc-windows-msvc/release/`. Place a locally configured
+`.env` beside it. The Windows executable is unsigned and runtime testing is pending.
+
+Build directories, archives in `dist/`, local plans, and credentials are Git-ignored.
+
+## Diagnostics
+
+The desktop app records capture, connection and transcription diagnostics to
+`~/Library/Logs/Xuan/xuan.log` on macOS and `%LOCALAPPDATA%/Xuan/logs/xuan.log` on Windows.
+If subtitles do not appear after pressing Record, check system audio permissions and the log.
 
 ## Cost
 
@@ -117,9 +165,11 @@ src/
   stt.rs        ElevenLabs Scribe Realtime: sentences, turns, speakers, reconnects
   translate/    prompts, context, provider client, failover router, live drafts
   health.rs     credit balance, rate limits and warnings
+  diagnostics.rs  desktop diagnostic logging
   session.rs    wires one listening session together
   main.rs       CLI (terminal + web page)
 overlay/        Tauri app: the floating window
+website/        project website and overlay previews
 tests/          end-to-end tests against fake servers
 examples/       translation latency benchmark
 ```
@@ -142,10 +192,12 @@ compares translation latency across providers on the same lines.
 
 ## Known limitations
 
-- macOS only for now. The audio library also supports Windows loopback, but a Windows
-  build hasn't been tested.
-- It captures everything the Mac plays, so close other audio while recording.
+- macOS has been tested with the packaged application. The Windows release has been built,
+  but live capture and translation on Windows still require verification.
+- It captures everything the selected output device plays, so close other audio while recording.
 - The output device is picked when you press Record; after plugging in or unplugging
   headphones, press Stop and Record again.
 - Mishearings come from speech recognition, mostly with background music or
   similar-sounding words. The translator can only translate what it is given.
+- Long speech split into multiple segments can produce repeated translation phrasing. Speaker
+  changes inside a segment and automatic audio-device switching remain areas for improvement.
