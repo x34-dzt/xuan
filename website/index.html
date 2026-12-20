@@ -24,6 +24,9 @@
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
     <symbol id="i-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol>
     <symbol id="i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
     <symbol id="i-wait" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></symbol>
   </svg>
 
@@ -91,9 +94,12 @@
               <p>Xuan translates like a subtitler, with natural word order, idioms by meaning and the same tone. A grey draft appears while they are still talking, and the final line replaces it when the sentence ends.</p>
             </div>
             <div class="mini" data-demo="draft">
-              <div class="mini-row"><div class="mini-meta"><b class="s2">S2</b><span lang="zh-Hans">等一下，给你看看。</span><i>349 ms</i></div><p>Wait, let me show you.</p></div>
-              <div class="mini-row"><div class="mini-meta"><b class="s1">S1</b><span lang="zh-Hans">哇，天空是粉色的！</span><i>292 ms</i></div><p>Wow, the sky is pink!</p></div>
-              <div class="mini-row" data-live><div class="mini-meta"><b class="s2">S2</b><span lang="zh-Hans" data-zh>像我们第一次见面那天。</span><i data-ms>325 ms</i></div><p data-en>Just like the day we met.</p></div>
+              <div class="mini-bar"><span class="state"><span class="dot"></span>00:42</span><span class="dir">Chinese<svg class="icon"><use href="#i-arrow"/></svg>English</span><span class="right"><span class="stop"><i></i>Stop</span><span class="more"><svg class="icon"><use href="#i-more"/></svg></span></span></div>
+              <div class="mini-feed">
+                <div class="mini-row old"><b class="who s2">S2</b><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span class="src" lang="zh-Hans">等一下，给你看看。</span><i class="ms" data-ms>349 ms</i><p class="dst" data-en>Wait, let me show you.</p></div>
+                <div class="mini-row prev"><b class="who s1">S1</b><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span class="src" lang="zh-Hans">哇，天空是粉色的！</span><i class="ms" data-ms>292 ms</i><p class="dst" data-en>Wow, the sky is pink!</p></div>
+                <div class="mini-row now" data-live><b class="who s2">S2</b><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span class="src" lang="zh-Hans">像我们第一次见面那天。</span><i class="ms" data-ms>325 ms</i><p class="dst" data-en>Just like the day we met.</p></div>
+              </div>
               <button class="again" aria-label="Replay this example"><svg class="icon"><use href="#i-replay"/></svg></button>
             </div>
           </article>
@@ -104,30 +110,30 @@
               <p>The window floats above every app. Drag it, resize it, change the text size, and hide the original speech when the translation is all you need.</p>
             </div>
             <div class="mini" data-demo="controls">
-              <div class="mini-bar">
-                <span class="dot"></span><b>xuan</b><span class="time">02:14</span>
-                <span class="grow"></span>
-                <button data-size="-1" aria-label="Smaller text">A−</button>
-                <button data-size="1" aria-label="Bigger text">A+</button>
-                <button class="on" data-source aria-pressed="true" aria-label="Show original speech" lang="zh-Hans">中</button>
+              <div class="mini-bar"><span class="state"><span class="dot"></span>02:14</span><span class="dir">Chinese<svg class="icon"><use href="#i-arrow"/></svg>English</span><span class="right"><span class="stop"><i></i>Stop</span><button class="more" aria-label="Settings" aria-expanded="true"><svg class="icon"><use href="#i-more"/></svg></button></span></div>
+              <div class="mini-feed">
+                <div class="mini-row prev"><b class="who s1">S1</b><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span class="src" lang="zh-Hans">你还记得啊？</span><i class="ms" data-ms>308 ms</i><p class="dst" data-en>You still remember?</p></div>
+                <div class="mini-row now"><b class="who s2">S2</b><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span class="src" lang="zh-Hans">当然记得。</span><i class="ms" data-ms>340 ms</i><p class="dst" data-en>Of course I do.</p></div>
               </div>
-              <div class="mini-row"><div class="mini-meta"><b class="s1">S1</b><span lang="zh-Hans">你还记得啊？</span><i>308 ms</i></div><p>You still remember?</p></div>
-              <div class="mini-row"><div class="mini-meta"><b class="s2">S2</b><span lang="zh-Hans">当然记得。</span><i>340 ms</i></div><p>Of course I do.</p></div>
+              <div class="mini-menu open" role="group" aria-label="Settings">
+                <div>Text size <span class="stepper"><button data-size="-1" aria-label="Smaller text">−</button><output>100%</output><button data-size="1" aria-label="Bigger text">+</button></span></div>
+                <button data-source role="switch" aria-checked="true">Show original speech <span class="switch"></span></button>
+              </div>
             </div>
           </article>
 
           <article class="card full" data-reveal>
             <div class="card-text">
               <h3>Switch without a pause</h3>
-              <p>When a translation provider hits its rate limit, the next one takes the line before any text has streamed. Dropped connections reconnect on their own, and the footer warns before credits run out.</p>
+              <p>If a translation provider hits its rate limit, the next one takes over before a word is lost. Dropped connections reconnect on their own, and the footer warns you before credits run low.</p>
             </div>
             <div class="mini" data-demo="failover">
-              <div class="mini-row"><div class="mini-meta"><b class="s1">S1</b><span lang="zh-Hans">等一下，给你看看。</span><i>cerebras · 349 ms</i></div><p>Wait, let me show you.</p></div>
-              <div class="mini-row" data-live><div class="mini-meta"><b class="s2">S2</b><span lang="zh-Hans">还没，太阳刚要落山。</span><i data-ms>groq · 155 ms</i></div><p data-en>Almost. The sun’s just setting.</p></div>
-              <div class="mini-foot">
-                <span class="prov cooling" data-provider="cerebras"><svg class="icon"><use href="#i-wait"/></svg><span>cerebras, rate limited</span></span>
-                <span class="prov up" data-provider="groq"><svg class="icon"><use href="#i-ok"/></svg><span>groq</span></span>
+              <div class="mini-feed">
+                <div class="mini-row prev"><b class="who s1">S1</b><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span class="src" lang="zh-Hans">等一下，给你看看。</span><i class="ms" data-ms>cerebras · 349 ms</i><p class="dst" data-en>Wait, let me show you.</p></div>
+                <div class="mini-row now" data-live><b class="who s2">S2</b><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span class="src" lang="zh-Hans">还没，太阳刚要落山。</span><i class="ms" data-ms>groq · 155 ms</i><p class="dst" data-en>Almost. The sun’s just setting.</p></div>
               </div>
+              <div class="mini-warn" data-warn><svg class="icon"><use href="#i-warn"/></svg><span>cerebras rate-limited for 40s — using groq</span></div>
+              <div class="mini-foot"><span class="lat" data-lat>155 ms</span><span class="prov cooling" data-provider="cerebras"><i></i>cerebras</span><span class="prov" data-provider="groq"><i></i>groq</span><span class="left">~18 h left</span></div>
               <button class="again" aria-label="Replay this example"><svg class="icon"><use href="#i-replay"/></svg></button>
             </div>
           </article>

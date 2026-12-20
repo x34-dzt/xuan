@@ -167,46 +167,84 @@ h1 .w,.lang { display:inline-block }
 .card.full { grid-column:span 12; flex-direction:row; align-items:center; gap:64px }
 .card.full > * { flex:1; min-width:0 }
 .card h3 { font-size:22px; font-weight:500; line-height:28px; letter-spacing:-.02em }
-.card-text p { max-width:46ch; margin-top:8px; font-size:15px; line-height:24px; color:var(--fg-2) }
+.card-text p { max-width:46ch; margin-top:8px; text-wrap:pretty; font-size:15px; line-height:24px; color:var(--fg-2) }
 
-.mini { --scale:1; position:relative; border-radius:12px; background:#121411; color:rgb(255 255 255 / .95); font-size:13px; line-height:1.45; box-shadow:0 0 0 1px rgb(23 26 22 / .08),0 24px 40px -24px rgb(23 26 22 / .45); overflow:hidden }
-.mini-row { padding:10px 16px }
-.mini-row + .mini-row { border-top:1px solid rgb(255 255 255 / .06) }
-.mini-meta { display:flex; align-items:baseline; gap:8px; min-height:1.45em }
-.mini-meta b { flex:none; min-width:16px; font-size:calc(11px * var(--scale)); font-weight:700 }
-.mini-meta span { flex:1; font-size:calc(13px * var(--scale)); color:rgb(255 255 255 / .56) }
-.mini-meta i { flex:none; font-size:calc(11px * var(--scale)); font-style:normal; color:rgb(255 255 255 / .38); font-variant-numeric:tabular-nums }
-.mini-row p { min-height:1.42em; margin-top:2px; font-size:calc(15px * var(--scale)); font-weight:500; line-height:1.42 }
-.s1 { color:#7dd3fc }
-.s2 { color:#fcd34d }
-.mini-row.drafting b { display:none }
-.mini-row.drafting .mini-meta::before { content:''; align-self:center; width:6px; height:6px; margin-right:2px; border-radius:50%; background:#4ade80 }
-.mini-row.drafting p { color:rgb(255 255 255 / .58) }
-.mini.no-source .mini-meta span { display:none }
-.mini.no-source .mini-meta i { margin-left:auto }
-.again { position:absolute; right:8px; bottom:8px; display:grid; place-items:center; width:28px; height:28px; border-radius:7px; color:rgb(255 255 255 / .5); opacity:0; transition:opacity .16s var(--ease),background-color .16s var(--ease),color .16s var(--ease) }
+/* Pieces of the overlay, drawn with the same rules as the app: no rules between lines,
+   speakers in a gutter, the newest line brightest. */
+.mini { --scale:1; --dim:rgb(242 243 238 / .66); --faint:rgb(242 243 238 / .5); position:relative; display:flex; flex-direction:column; border-radius:16px; background:#121411; color:#f2f3ee; font-size:13px; line-height:1.45; box-shadow:0 0 0 1px rgb(23 26 22 / .08),inset 0 1px 0 rgb(255 255 255 / .05),0 24px 40px -24px rgb(23 26 22 / .45); overflow:hidden }
+.mini-feed { padding:8px 0 10px }
+.mini-row { display:grid; grid-template-columns:30px minmax(0,1fr) auto; padding:7px 16px 5px 16px; transition:opacity .5s var(--ease) }
+.mini-row.old { opacity:.5 }
+.mini-row.prev { opacity:.76 }
+.mini:hover .mini-row { opacity:1 }
+.mini-row.same { padding-top:1px }
+.mini-row.same .who { visibility:hidden }
+.who { grid-row:1 / 3; padding-top:2px; font-size:calc(10.5px * var(--scale)); font-weight:700 }
+.s1 { color:#8fc7e8 }
+.s2 { color:#e8c66a }
+.src { grid-column:2; font-size:calc(12.5px * var(--scale)); color:var(--dim) }
+.ms { grid-column:3; padding-left:10px; font-size:calc(10.5px * var(--scale)); font-style:normal; color:var(--faint); font-variant-numeric:tabular-nums; opacity:0; transition:opacity .16s var(--ease) }
+.mini-row:hover .ms { opacity:1 }
+.dst { grid-column:2 / 4; min-height:1.4em; margin-top:1px; font-size:calc(15.5px * var(--scale)); font-weight:500; line-height:1.4 }
+.bars { display:none; grid-row:1 / 3; grid-column:1; align-items:center; gap:2px; height:18px }
+.bars i { width:2px; height:10px; border-radius:1px; background:#91d2a6; transform:scaleY(.4) }
+.mini-row.drafting .who { display:none }
+.mini-row.drafting .bars { display:flex }
+.mini-row.drafting .dst { color:rgb(242 243 238 / .6) }
+.mini.no-source .src,.mini.no-source .ms { display:none }
+.mini.no-source .who { grid-row:1; padding-top:calc(5px * var(--scale)) }
+.mini.no-source .dst { grid-row:1 }
+.again { position:absolute; right:8px; bottom:8px; display:grid; place-items:center; width:28px; height:28px; border-radius:8px; color:var(--faint); opacity:0; transition:opacity .16s var(--ease),background-color .16s var(--ease),color .16s var(--ease) }
 .card:hover .again,.again:focus-visible { opacity:1 }
-.again:hover { background:rgb(255 255 255 / .09); color:#fff }
+.again:hover { background:rgb(242 243 238 / .09); color:#f2f3ee }
 .again .icon { width:14px; height:14px }
 
-[data-demo=draft] { margin:0 -32px -32px 0; border-radius:12px 0 20px 0; padding-bottom:16px }
-[data-demo=draft] .mini-row { padding-inline:20px }
-[data-demo=controls] { height:212px }
-.mini-bar { display:flex; align-items:center; gap:6px; height:40px; padding:0 8px 0 14px; border-bottom:1px solid rgb(255 255 255 / .08); font-size:12.5px }
-.mini-bar .dot { width:7px; height:7px; border-radius:50%; background:#4ade80 }
-.mini-bar b { font-weight:600 }
-.mini-bar .time { font-size:11.5px; color:rgb(255 255 255 / .38); font-variant-numeric:tabular-nums }
-.mini-bar .grow { flex:1 }
-.mini-bar button { height:26px; min-width:28px; padding:0 7px; border-radius:7px; font-size:11.5px; font-weight:600; color:rgb(255 255 255 / .58); transition:background-color .12s,color .12s }
-.mini-bar button:hover { background:rgb(255 255 255 / .08); color:#fff }
-.mini-bar button.on { background:rgb(255 255 255 / .1); color:#fff }
-.mini-bar button:disabled { opacity:.3; pointer-events:none }
-.mini-foot { display:flex; gap:16px; padding:8px 16px 9px; border-top:1px solid rgb(255 255 255 / .08); font-size:11.5px; color:rgb(255 255 255 / .42) }
-.prov { display:inline-flex; align-items:center; gap:5px; transition:color .2s var(--ease) }
-.prov .icon { width:13px; height:13px }
-.prov.up .icon { color:#4ade80 }
-.prov.cooling { color:rgb(255 255 255 / .7) }
-.prov.cooling .icon { color:#fbbf24 }
+[data-demo=draft] { margin:0 -32px -32px 0; border-radius:16px 0 20px 0 }
+.mini-bar { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px; height:44px; padding:0 8px 0 14px; font-size:12.5px; font-weight:500; white-space:nowrap }
+.mini-bar .state { display:flex; align-items:center; gap:8px; font-variant-numeric:tabular-nums }
+.mini-bar .dot { width:8px; height:8px; border-radius:50%; background:#91d2a6; box-shadow:0 0 0 3px rgb(145 210 166 / .16) }
+.mini-bar .dir { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--dim) }
+.mini-bar .dir .icon { width:12px; height:12px; color:var(--faint) }
+.mini-bar .right { display:flex; align-items:center; justify-content:flex-end; gap:2px }
+.mini-bar .stop { display:inline-flex; align-items:center; gap:7px; height:28px; padding:0 11px 0 9px; border-radius:9px; background:rgb(239 68 68 / .17) }
+.mini-bar .stop i { width:8px; height:8px; border-radius:2px; background:#ef4444 }
+.mini-bar .more { display:grid; place-items:center; width:28px; height:28px; border-radius:9px; color:var(--dim); transition:background-color .14s var(--ease),color .14s var(--ease) }
+.mini-bar button.more:hover,.mini-bar .more[aria-expanded=true] { background:rgb(242 243 238 / .08); color:#f2f3ee }
+.mini-bar .more .icon { width:16px; height:16px }
+
+[data-demo=controls] { height:252px }
+/* In this small preview the menu sits in the free space under the lines, so it covers none of them. */
+.mini-menu { position:absolute; bottom:12px; right:12px; width:216px; padding:6px; border-radius:12px; background:#1f221e; box-shadow:0 0 0 1px rgb(242 243 238 / .1),0 16px 40px -8px rgb(0 0 0 / .6); opacity:0; visibility:hidden; transform:translateY(4px) scale(.98); transform-origin:100% 100%; transition:opacity .16s var(--ease),transform .2s var(--ease),visibility 0s .2s }
+.mini-menu.open { opacity:1; visibility:visible; transform:none; transition-delay:0s }
+.mini-menu > * { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; height:32px; padding:0 8px; border-radius:7px; font-size:12.5px; text-align:left }
+.mini-menu > button { transition:background-color .12s }
+.mini-menu > button:hover { background:rgb(242 243 238 / .08) }
+.stepper { display:flex; align-items:center; gap:2px; font-variant-numeric:tabular-nums }
+.stepper output { min-width:40px; text-align:center; font-size:12px; color:var(--dim) }
+.stepper button { width:24px; height:24px; border-radius:6px; font-size:14px; line-height:1; color:var(--dim); background:rgb(242 243 238 / .08) }
+.stepper button:hover { color:#f2f3ee; background:rgb(242 243 238 / .14) }
+.stepper button:disabled { opacity:.3; pointer-events:none }
+.switch { position:relative; width:28px; height:16px; flex:none; border-radius:8px; background:rgb(242 243 238 / .16); transition:background-color .2s var(--ease) }
+.switch::after { content:''; position:absolute; top:2px; left:2px; width:12px; height:12px; border-radius:50%; background:#f2f3ee; transition:transform .2s var(--ease) }
+[aria-checked=true] .switch { background:#3f8a5c }
+[aria-checked=true] .switch::after { transform:translateX(12px) }
+
+.mini-warn { display:flex; align-items:center; gap:7px; padding:7px 16px; border-top:1px solid rgb(242 243 238 / .07); font-size:11.5px; font-weight:500; color:#e4b86b; transition:opacity .3s var(--ease) }
+.mini-warn .icon { width:13px; height:13px }
+.mini-warn.quiet { opacity:0 }
+.mini-foot { display:flex; align-items:center; gap:14px; height:30px; padding:0 16px; border-top:1px solid rgb(242 243 238 / .07); font-size:11px; color:var(--faint); font-variant-numeric:tabular-nums; white-space:nowrap }
+.mini-foot .lat { color:#91d2a6 }
+.mini-foot .left { margin-left:auto }
+.prov { display:inline-flex; align-items:center; gap:6px; transition:color .2s var(--ease) }
+.prov i { width:6px; height:6px; border-radius:50%; background:#91d2a6; transition:background-color .2s var(--ease) }
+.prov.cooling { color:var(--dim) }
+.prov.cooling i { background:#e4b86b }
+@media (prefers-reduced-motion:no-preference) {
+  @keyframes speak { 50% { transform:scaleY(1) } }
+  .bars i { animation:speak .9s ease-in-out infinite }
+  .bars i:nth-child(2) { animation-delay:-.3s }
+  .bars i:nth-child(3) { animation-delay:-.6s }
+}
 
 /* Speed: the wait, played back in real time */
 .speed .head { display:grid; grid-template-columns:1fr auto; align-items:end; gap:24px 64px }

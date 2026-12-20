@@ -187,7 +187,7 @@ document.addEventListener('direction', ({detail: reverse}) => {
 function replay(name, script) {
   const mini = $(`[data-demo=${name}]`);
   const row = $('[data-live]', mini);
-  const parts = {mini, row, source: $('.mini-meta span', row), meta: $('[data-ms]', row), target: $('[data-en]', row)};
+  const parts = {mini, row, source: $('.src', row), meta: $('[data-ms]', row), target: $('[data-en]', row)};
   const final = {source: parts.source.textContent, meta: parts.meta.textContent, target: parts.target.textContent};
   let run = 0;
   const start = async () => {
@@ -208,6 +208,7 @@ async function stream(element, text, wait) {
   return true;
 }
 
+// Like the app: listening bars and a grey draft while they speak, then the final line in its place.
 replay('draft', async ({row, source, meta, target}, final, wait) => {
   const drafts = ['Like', 'Like the first', 'Like the first time we', 'Like the first time we met that day'];
   row.classList.add('drafting');
@@ -225,41 +226,48 @@ replay('draft', async ({row, source, meta, target}, final, wait) => {
   meta.textContent = final.meta;
 });
 
+// The first provider is rate limited, so the line goes to the next one and the footer says so.
 replay('failover', async ({mini, meta, target}, final, wait) => {
   const first = $('[data-provider=cerebras]', mini);
+  const warn = $('[data-warn]', mini);
+  const latency = $('[data-lat]', mini);
   const limited = state => {
-    first.className = state ? 'prov cooling' : 'prov up';
-    $('use', first).setAttribute('href', state ? '#i-wait' : '#i-ok');
-    $('span', first).textContent = state ? 'cerebras, rate limited' : 'cerebras';
+    first.classList.toggle('cooling', state);
+    warn.classList.toggle('quiet', !state);
   };
   limited(false);
+  latency.textContent = '349 ms';
   target.textContent = '';
-  meta.textContent = 'cerebras';
+  meta.textContent = '';
   if (!await wait(900)) return;
   limited(true);
-  meta.textContent = 'groq';
   if (!await wait(260)) return;
   if (!await stream(target, final.target, wait)) return;
   meta.textContent = final.meta;
+  latency.textContent = '155 ms';
 });
 
-// The window controls in the second card are live: text size and the original line.
+// The settings menu in the second card is live: text size and the original line.
 {
   const mini = $('[data-demo=controls]');
+  const menu = $('.mini-menu', mini);
+  const more = $('.more', mini);
   const sizes = $$('[data-size]', mini);
-  let scale = 1;
-  mini.onclick = event => {
+  const SCALES = [.85, 1, 1.15, 1.3];
+  let index = 1;
+  more.onclick = () => more.setAttribute('aria-expanded', menu.classList.toggle('open'));
+  menu.onclick = event => {
     const button = event.target.closest('button');
     if (!button) return;
     if (button.dataset.size) {
-      scale = clamp(Math.round((scale + .1 * button.dataset.size) * 10) / 10, .8, 1.3);
-      mini.style.setProperty('--scale', scale);
-      sizes[0].disabled = scale === .8;
-      sizes[1].disabled = scale === 1.3;
+      index = clamp(index + +button.dataset.size, 0, SCALES.length - 1);
+      mini.style.setProperty('--scale', SCALES[index]);
+      $('output', menu).textContent = Math.round(SCALES[index] * 100) + '%';
+      sizes[0].disabled = index === 0;
+      sizes[1].disabled = index === SCALES.length - 1;
     } else {
       const shown = !mini.classList.toggle('no-source');
-      button.classList.toggle('on', shown);
-      button.setAttribute('aria-pressed', shown);
+      button.setAttribute('aria-checked', shown);
     }
   };
 }
