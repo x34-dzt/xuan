@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<!-- Proposed overlay. It listens to the same events and calls the same commands as overlay/ui/index.html. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>xuan</title>
+<link rel="icon" href="data:,">
+<style>
+  /* Every colour comes from these tokens. Dark is the default; light replaces the same names. */
+  :root {
+    color-scheme: dark;
+    --ink: 242 243 238;
+    --tint: rgb(17 19 16 / 0.72);
+    --raised: #1f221e;
+    --text: rgb(var(--ink));
+    --dim: rgb(var(--ink) / 0.66);
+    --faint: rgb(var(--ink) / 0.5);
+    --hover: rgb(var(--ink) / 0.08);
+    --edge: rgb(var(--ink) / 0.1);
+    --glint: rgb(255 255 255 / 0.05);
+    --shade: rgb(0 0 0 / 0.6);
+    --green: #91d2a6;
+    --amber: #e4b86b;
+    --red: #ff9297;
+    --stop: #ef4444;
+    --on: #3f8a5c;
+    --knob: #f2f3ee;
+    --pill: #f2f3ee;
+    --pill-text: #111310;
+    --s1: #8fc7e8;
+    --s2: #e8c66a;
+    --s3: #c3b3f0;
+    --s4: #9bd3a8;
+    --s5: #eea3ad;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --text-scale: 1;
+  }
+  :root[data-theme=light] {
+    color-scheme: light;
+    --ink: 32 37 31;
+    --tint: rgb(252 251 248 / 0.93);
+    --raised: #fffefc;
+    --dim: rgb(var(--ink) / 0.78);
+    --faint: rgb(var(--ink) / 0.66);
+    --hover: rgb(var(--ink) / 0.06);
+    --edge: rgb(var(--ink) / 0.12);
+    --glint: rgb(255 255 255 / 0.7);
+    --shade: rgb(32 37 31 / 0.22);
+    --green: #286643;
+    --amber: #8d5a10;
+    --red: #b52e35;
+    --stop: #d93a3f;
+    --on: #286643;
+    --knob: #fff;
+    --pill: #20251f;
+    --pill-text: #fffefc;
+    --s1: #1c6c98;
+    --s2: #86650a;
+    --s3: #6549b8;
+    --s4: #2a7743;
+    --s5: #ab3c55;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: transparent; overflow: hidden; }
+  body {
+    font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+    cursor: default;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+  :focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
+
+  .panel {
+    position: relative;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--tint);
+    border: 1px solid var(--edge);
+    border-radius: 18px;
+    box-shadow: inset 0 1px 0 var(--glint);
+    overflow: hidden;
+  }
+
+  /* Header: state on the left, direction in the middle, one action and a menu on the right. */
+  header {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 8px 0 14px;
+    flex-shrink: 0;
+  }
+  .state { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12.5px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--faint); flex-shrink: 0; transition: background 0.2s, border-color 0.2s, box-shadow 0.2s; }
+  .live .dot { background: var(--green); border-color: var(--green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 18%, transparent); }
+  .alert .dot { background: var(--amber); border-color: var(--amber); box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 18%, transparent); }
+  #status { color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
+  .live #status { color: var(--text); }
+  .direction { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--dim); white-space: nowrap; }
+  .direction svg { width: 12px; height: 12px; color: var(--faint); }
+  .actions { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+  .record {
+    display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 11px 0 9px; border-radius: 9px;
+    font-size: 12.5px; font-weight: 500; background: rgb(var(--ink) / 0.1);
+    transition: background 0.14s var(--ease), transform 0.14s var(--ease);
+  }
+  .record:hover { background: rgb(var(--ink) / 0.15); }
+  .record:active { transform: scale(0.97); }
+  .record i { width: 8px; height: 8px; border-radius: 50%; background: var(--stop); transition: border-radius 0.2s var(--ease); }
+  .recording .record { background: rgba(239, 68, 68, 0.17); }
+  .recording .record:hover { background: rgba(239, 68, 68, 0.25); }
+  .recording .record i { border-radius: 2px; }
+  .record.busy { opacity: 0.6; pointer-events: none; }
+  .tool { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; color: var(--dim); transition: background 0.14s var(--ease), color 0.14s var(--ease); }
+  .tool:hover, .tool[aria-expanded=true] { background: var(--hover); color: var(--text); }
+  .tool svg { width: 16px; height: 16px; }
+
+  /* Menu: everything that is not needed while reading. */
+  .menu {
+    position: absolute; top: 46px; right: 8px; z-index: 5; width: 252px; padding: 6px; border-radius: 12px;
+    background: var(--raised); border: 1px solid var(--edge); box-shadow: 0 16px 40px -8px var(--shade);
+    opacity: 0; visibility: hidden; transform: translateY(-4px) scale(0.98); transform-origin: 100% 0;
+    transition: opacity 0.16s var(--ease), transform 0.2s var(--ease), visibility 0s 0.2s;
+  }
+  .menu.open { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+  .menu > * { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; height: 32px; padding: 0 8px; border-radius: 7px; font-size: 12.5px; text-align: left; }
+  .menu > button { transition: background 0.12s; }
+  .menu > button:hover { background: var(--hover); }
+  .menu hr { height: 1px; margin: 5px 8px; padding: 0; border: 0; background: var(--edge); width: auto; }
+  .menu kbd { font: inherit; font-size: 11px; color: var(--faint); }
+  .stepper { display: flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; }
+  .stepper output { min-width: 40px; text-align: center; color: var(--dim); font-size: 12px; }
+  .stepper button { width: 24px; height: 24px; border-radius: 6px; color: var(--dim); background: var(--hover); font-size: 14px; line-height: 1; }
+  .stepper button:hover { color: var(--text); background: rgb(var(--ink) / 0.14); }
+  .stepper button:disabled { opacity: 0.3; pointer-events: none; }
+  .choice { display: flex; padding: 2px; border-radius: 7px; background: var(--hover); }
+  .choice button { height: 24px; padding: 0 8px; border-radius: 5px; font-size: 11.5px; color: var(--dim); transition: background 0.14s var(--ease), color 0.14s var(--ease); }
+  .choice button:hover { color: var(--text); }
+  .choice button[aria-pressed=true] { background: rgb(var(--ink) / 0.14); color: var(--text); }
+  .switch { position: relative; width: 28px; height: 16px; border-radius: 8px; background: rgb(var(--ink) / 0.16); transition: background 0.2s var(--ease); flex-shrink: 0; }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--knob); transition: transform 0.2s var(--ease); }
+  [aria-checked=true] .switch { background: var(--on); }
+  [aria-checked=true] .switch::after { transform: translateX(12px); }
+
+  /* Transcript: no rules between lines. The newest line is the brightest thing in the window. */
+  main {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-anchor: none;
+    padding: 6px 0 10px;
+    user-select: text;
+    cursor: auto;
+    -webkit-mask-image: linear-gradient(transparent, #000 14px);
+    mask-image: linear-gradient(transparent, #000 14px);
+  }
+  main::-webkit-scrollbar { width: 6px; }
+  main::-webkit-scrollbar-thumb { background: rgb(var(--ink) / 0.14); border-radius: 3px; }
+  .line, .now-live {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr) auto;
+    padding: 7px 14px 5px 14px;
+    text-align: left;
+  }
+  .line { opacity: 0.5; transition: opacity 0.5s var(--ease); }
+  .line.prev { opacity: 0.76; }
+  .line.now, main:hover .line { opacity: 1; }
+  .who { color: var(--dim); grid-row: 1 / 3; padding-top: calc(2px * var(--text-scale)); font-size: calc(10.5px * var(--text-scale)); font-weight: 700; }
+  .who[data-s="0"] { color: var(--s1); }
+  .who[data-s="1"] { color: var(--s2); }
+  .who[data-s="2"] { color: var(--s3); }
+  .who[data-s="3"] { color: var(--s4); }
+  .who[data-s="4"] { color: var(--s5); }
+  .line.same { padding-top: 1px; }
+  .line.same .who { visibility: hidden; }
+  .src { grid-column: 2; color: var(--dim); font-size: calc(12.5px * var(--text-scale)); }
+  .ms { grid-column: 3; padding-left: 10px; color: var(--faint); font-size: calc(10.5px * var(--text-scale)); font-variant-numeric: tabular-nums; opacity: 0; transition: opacity 0.16s; }
+  .line:hover .ms { opacity: 1; }
+  .dst { grid-column: 2 / 4; margin-top: 1px; font-size: calc(15.5px * var(--text-scale)); font-weight: 500; line-height: 1.4; }
+  .dst:empty::after { content: "…"; color: var(--faint); }
+  body.no-src .src, body.no-src .ms, body.no-src #live-src { display: none; }
+  body.no-src .who { grid-row: 1; padding-top: calc(5px * var(--text-scale)); }
+  body.no-src .dst, body.no-src #live-dst { grid-column: 2 / 4; grid-row: 1; }
+
+  .now-live { display: none; }
+  .now-live.show { display: grid; }
+  .bars { grid-row: 1 / 3; display: flex; align-items: center; gap: 2px; height: calc(18px * var(--text-scale)); }
+  .bars i { width: 2px; height: 10px; border-radius: 1px; background: var(--green); transform: scaleY(0.4); }
+  #live-src { grid-column: 2 / 4; color: var(--dim); font-size: calc(12.5px * var(--text-scale)); }
+  #live-dst { grid-column: 2 / 4; margin-top: 1px; font-size: calc(15.5px * var(--text-scale)); font-weight: 500; line-height: 1.4; color: rgb(var(--ink) / 0.6); }
+  #live-dst:empty { display: none; }
+
+  .empty { position: absolute; inset: 0; display: grid; place-content: center; gap: 4px; padding: 0 24px 12px; text-align: center; color: var(--dim); font-size: 12.5px; }
+  .empty b { color: var(--text); font-size: 15px; font-weight: 500; }
+  .error { padding: 7px 14px 7px 44px; color: var(--red); font-size: calc(12px * var(--text-scale)); text-align: left; }
+  .latest {
+    position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 2;
+    display: none; align-items: center; gap: 6px; height: 26px; padding: 0 11px 0 9px; border-radius: 13px;
+    font-size: 11.5px; font-weight: 500; color: var(--pill-text); background: var(--pill);
+  }
+  .latest.show { display: inline-flex; }
+  .latest svg { width: 12px; height: 12px; stroke-width: 2; }
+
+  /* Footer: service state on one quiet line. A warning takes a line of its own above it. */
+  footer { flex-shrink: 0; border-top: 1px solid rgb(var(--ink) / 0.07); font-size: 11px; color: var(--faint); }
+  .health { display: flex; align-items: center; gap: 14px; height: 30px; padding: 0 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .health:empty { display: none; }
+  .latency.good { color: var(--green); }
+  .latency.ok { color: var(--amber); }
+  .latency.slow { color: var(--red); }
+  .provider { display: inline-flex; align-items: center; gap: 6px; }
+  .provider i { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+  .provider.cooling i { background: var(--amber); }
+  .provider.off i { background: var(--red); }
+  .provider.cooling, .provider.off { color: var(--dim); }
+  .left { margin-left: auto; }
+  .warning { display: flex; align-items: center; gap: 7px; padding: 7px 14px; font-size: 11.5px; font-weight: 500; border-bottom: 1px solid rgb(var(--ink) / 0.07); }
+  .warning svg { width: 13px; height: 13px; flex-shrink: 0; }
+  .warning.warn { color: var(--amber); }
+  .warning.error { color: var(--red); }
+
+  /* Caption mode: the current line and nothing else, like subtitles on a film. */
+  .caption-bar { display: none; }
+  body.caption header, body.caption main, body.caption footer, body.caption .latest { display: none; }
+  body.caption .caption-bar { display: grid; grid-template-columns: 56px minmax(0, 1fr) 56px; align-items: center; height: 100%; padding: 0 12px; }
+  .caption-bar .dot { margin-left: 8px; }
+  .caption-text { text-align: center; }
+  #cap-src { color: var(--dim); font-size: calc(13px * var(--text-scale)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #cap-dst { margin-top: 2px; font-size: calc(20px * var(--text-scale)); font-weight: 500; line-height: 1.28; letter-spacing: -0.01em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  #cap-dst.draft { color: rgb(var(--ink) / 0.6); }
+  #cap-dst:empty::after { content: "Ready when you are"; color: var(--dim); }
+  body.no-src #cap-src { display: none; }
+  .caption-tools { display: flex; justify-content: flex-end; opacity: 0; transition: opacity 0.16s var(--ease); }
+  .panel:hover .caption-tools, .caption-tools:focus-within { opacity: 1; }
+
+  .resize { position: absolute; bottom: 0; width: 16px; height: 16px; z-index: 2; }
+  .resize.se { right: 0; cursor: nwse-resize; }
+  .resize.sw { left: 0; cursor: nesw-resize; }
+  .embedded .resize { display: none; }
+
+  @media (max-width: 320px) { .direction { display: none; } header { grid-template-columns: 1fr auto; } }
+  /* Changing theme is one short crossfade of the whole window, not a dozen separate fades. */
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.22s; }
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes speak { 50% { transform: scaleY(1); } }
+    .bars i { animation: speak 0.9s ease-in-out infinite; }
+    .bars i:nth-child(2) { animation-delay: -0.3s; }
+    .bars i:nth-child(3) { animation-delay: -0.6s; }
+    @keyframes arrive { from { opacity: 0; transform: translateY(4px); } }
+    .line.now .dst { animation: arrive 0.3s var(--ease); }
+  }
+</style>
+</head>
+<body>
+<div class="panel" id="panel">
+  <header data-tauri-drag-region>
+    <div class="state" data-tauri-drag-region><span class="dot"></span><span id="status">Ready</span></div>
+    <div class="direction" data-tauri-drag-region><span id="from">Chinese</span><svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg><span id="to">English</span></div>
+    <div class="actions">
+      <button class="record" id="record" title="Start or stop listening"><i></i><span id="record-label">Record</span></button>
+      <button class="tool" id="more" title="Settings" aria-haspopup="true" aria-expanded="false" aria-controls="menu">
+        <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="menu" id="menu" role="menu">
+    <div>Text size <span class="stepper"><button id="smaller" title="Smaller text (⌘−)">−</button><output id="scale">100%</output><button id="bigger" title="Bigger text (⌘+)">+</button></span></div>
+    <div>Appearance <span class="choice" id="theme"><button data-theme="system" aria-pressed="true">Auto</button><button data-theme="light" aria-pressed="false">Light</button><button data-theme="dark" aria-pressed="false">Dark</button></span></div>
+    <button id="source" role="menuitemcheckbox" aria-checked="true">Show original speech <span class="switch"></span></button>
+    <button id="mode" role="menuitemcheckbox" aria-checked="false">Caption mode <span class="switch"></span></button>
+    <hr>
+    <button id="clear" role="menuitem">Clear subtitles</button>
+    <button id="close" role="menuitem">Quit Xuan</button>
+  </div>
+
+  <main id="feed">
+    <div class="empty" id="empty"><b>Ready when you are</b>Press Record, then play anything with speech.</div>
+    <div class="now-live" id="live"><span class="bars"><i></i><i></i><i></i></span><div id="live-src"></div><div id="live-dst"></div></div>
+  </main>
+  <button class="latest" id="latest"><svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m6 13 6 6 6-6"/></svg>Latest</button>
+  <footer id="footer"><div class="health" id="health"></div></footer>
+
+  <div class="caption-bar" data-tauri-drag-region>
+    <span class="dot"></span>
+    <div class="caption-text" data-tauri-drag-region><div id="cap-src"></div><div id="cap-dst"></div></div>
+    <div class="caption-tools">
+      <button class="tool" id="expand" title="Show the transcript"><svg viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/></svg></button>
+    </div>
+  </div>
+  <div class="resize sw" data-dir="SouthWest"></div>
+  <div class="resize se" data-dir="SouthEast"></div>
+</div>
+<!-- Website preview only: stands in for the desktop app and plays a sample dialogue. -->
+<script src="sample.js"></script>
+<script>
+const { invoke } = window.__TAURI__.core;
+const { listen } = window.__TAURI__.event;
+const appWindow = window.__TAURI__.window.getCurrentWindow();
+// The website preview has no storage of its own and sits inside a frame.
+const store = typeof previewStorage === "undefined" ? localStorage : previewStorage;
+const embedded = parent !== window;
+document.body.classList.toggle("embedded", embedded);
+
+const $ = (id) => document.getElementById(id);
+const feed = $("feed"), live = $("live"), liveSrc = $("live-src"), liveDst = $("live-dst");
+const rows = new Map();
+// Long sessions keep memory and layout cost flat: only the newest lines stay on screen.
+const MAX_LINES = 400;
+
+// ---- scrolling: follow the newest line unless the user scrolled up to read ----
+let follow = true, pointerDown = false;
+const atBottom = () => feed.scrollTop + feed.clientHeight >= feed.scrollHeight - 24;
+feed.addEventListener("wheel", (e) => { if (e.deltaY < 0) follow = false; }, { passive: true });
+feed.addEventListener("pointerdown", () => { pointerDown = true; });
+addEventListener("pointerup", () => { pointerDown = false; });
+feed.addEventListener("keydown", (e) => { if (["ArrowUp", "PageUp", "Home"].includes(e.key)) follow = false; });
+feed.addEventListener("scroll", () => {
+  if (pointerDown && !atBottom()) follow = false;
+  if (atBottom()) { follow = true; $("latest").classList.remove("show"); }
+}, { passive: true });
+let scrollQueued = false;
+function contentChanged() {
+  caption();
+  if (!follow) { $("latest").classList.add("show"); return; }
+  if (scrollQueued) return;
+  scrollQueued = true;
+  requestAnimationFrame(() => { feed.scrollTop = feed.scrollHeight; scrollQueued = false; });
+}
+$("latest").onclick = () => { follow = true; feed.scrollTop = feed.scrollHeight; $("latest").classList.remove("show"); };
+
+// ---- rows ----
+let newest = null;
+function row(id) {
+  let r = rows.get(id);
+  if (r) return r;
+  $("empty")?.remove();
+  const el = document.createElement("div");
+  el.className = "line now";
+  el.innerHTML = '<span class="who"></span><span class="src"></span><span class="ms"></span><div class="dst"></div>';
+  const dst = el.querySelector(".dst");
+  const text = document.createTextNode("");
+  dst.append(text);
+  r = { el, who: el.querySelector(".who"), src: el.querySelector(".src"), ms: el.querySelector(".ms"), dst, text };
+  // The newest line is at full strength, the one before it a step back, the rest further.
+  feed.querySelector(".line.prev")?.classList.remove("prev");
+  newest?.el.classList.replace("now", "prev");
+  newest = r;
+  feed.insertBefore(el, live);
+  rows.set(id, r);
+  while (rows.size > MAX_LINES) {
+    const [oldest, old] = rows.entries().next().value;
+    old.el.remove();
+    rows.delete(oldest);
+  }
+  return r;
+}
+
+// Speakers get one of five colours, set in CSS so each theme can tune them for contrast.
+function label(speaker) {
+  const n = /_(\d+)$/.exec(speaker);
+  return n ? { text: `S${+n[1] + 1}`, slot: +n[1] % 5 } : { text: speaker, slot: "" };
+}
+
+// A speaker is named once per turn. Lines that continue the turn sit closer and carry no label.
+function group(el) {
+  const before = el?.previousElementSibling;
+  if (!el?.classList.contains("line")) return;
+  el.classList.toggle("same", !!el.dataset.speaker && before?.dataset.speaker === el.dataset.speaker);
+}
+
+function addError(message) {
+  $("empty")?.remove();
+  const el = document.createElement("div");
+  el.className = "error";
+  el.textContent = message;
+  feed.insertBefore(el, live);
+  const errors = feed.querySelectorAll(".error");
+  for (let i = 0; i < errors.length - 20; i++) errors[i].remove();
+  contentChanged();
+}
+
+// ---- caption mode shows the line being spoken, or the last finished one ----
+function caption() {
+  const speaking = live.classList.contains("show");
+  $("cap-src").textContent = speaking ? liveSrc.textContent : newest?.src.textContent ?? "";
+  $("cap-dst").textContent = speaking ? liveDst.textContent || "…" : newest?.text.data ?? "";
+  $("cap-dst").classList.toggle("draft", speaking);
+}
+
+// ---- recording state ----
+let running = false, startedAt = 0, timer = 0, alerts = 0;
+function clock() {
+  const s = Math.floor((Date.now() - startedAt) / 1000);
+  $("status").textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
+function setRunning(on, detail) {
+  $("record").classList.remove("busy");
+  if (on && !running) { startedAt = Date.now(); clock(); timer = setInterval(clock, 1000); }
+  if (!on) {
+    clearInterval(timer);
+    $("status").textContent = detail === "stopped" || detail === "idle" ? "Ready" : detail;
+    live.classList.remove("show");
+  }
+  running = on;
+  $("panel").classList.toggle("live", on);
+  $("panel").classList.toggle("recording", on);
+  $("record-label").textContent = on ? "Stop" : "Record";
+  caption();
+}
+
+const handlers = {
+  status: ({ running: on, detail }) => setRunning(on, detail),
+  partial: ({ text }) => {
+    liveSrc.textContent = text;
+    if (!text) liveDst.textContent = "";
+    live.classList.toggle("show", text.length > 0);
+    contentChanged();
+  },
+  // Provisional translation while the sentence is still being spoken; the final line replaces it.
+  draft: ({ text }) => {
+    liveDst.textContent = text;
+    contentChanged();
+  },
+  committed: ({ id, zh }) => { row(id).src.textContent = zh; contentChanged(); },
+  speaker: ({ id, speaker }) => {
+    const r = row(id), l = label(speaker);
+    r.who.textContent = l.text;
+    r.who.dataset.s = l.slot;
+    r.el.dataset.speaker = speaker;
+    group(r.el);
+    group(r.el.nextElementSibling);
+  },
+  // Streamed translation: append to one text node, no re-layout of the row's markup.
+  delta: ({ id, text }) => { row(id).text.appendData(text); contentChanged(); },
+  translated: ({ id, en, first_token_ms, provider }) => {
+    if (first_token_ms) recordLatency(first_token_ms);
+    const r = row(id);
+    if (en) r.text.data = en;
+    if (first_token_ms) r.ms.textContent = `${first_token_ms} ms`;
+    if (provider) r.ms.title = `translated by ${provider}`;
+    contentChanged();
+  },
+  error: ({ message }) => addError(message),
+  health: (health) => renderHealth(health),
+};
+
+// ---- footer: latency, providers, credits, warnings ----
+const latencies = [];
+let latest = null;
+function recordLatency(ms) {
+  latencies.push(ms);
+  if (latencies.length > 500) latencies.shift();
+  const sorted = [...latencies].sort((a, b) => a - b);
+  latest = { ms, median: sorted[Math.floor(sorted.length / 2)] };
+  paintLatency();
+}
+function paintLatency() {
+  let el = document.querySelector(".latency");
+  if (!latest) { el?.remove(); return; }
+  if (!el) {
+    el = document.createElement("span");
+    $("health").prepend(el);
+  }
+  el.className = `latency ${latest.ms < 500 ? "good" : latest.ms < 1000 ? "ok" : "slow"}`;
+  el.textContent = `${latest.ms} ms`;
+  el.title = `Time to the first translated word. Last line ${latest.ms} ms · median ${latest.median} ms over ${latencies.length} lines`;
+}
+
+const WARNING_ICON = '<svg viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';
+const duration = (min) => (min >= 60 ? `~${Math.floor(min / 60)} h` : `~${min} min`);
+function renderHealth({ providers, credits, minutes_left, warnings }) {
+  const footer = $("footer"), line = $("health");
+  footer.querySelectorAll(".warning").forEach((el) => el.remove());
+  line.replaceChildren();
+  for (const p of providers) {
+    const state = p.disabled ? "off" : p.cooldown_secs > 0 ? "cooling" : "up";
+    const el = document.createElement("span");
+    el.className = `provider ${state}`;
+    el.title = state === "up" ? "ready" : state === "cooling" ? `rate-limited for ${p.cooldown_secs}s` : "switched off";
+    el.append(document.createElement("i"), p.name);
+    line.append(el);
+  }
+  if (credits) {
+    const el = document.createElement("span");
+    el.className = "left";
+    el.textContent = `${duration(minutes_left)} left`;
+    el.title = `ElevenLabs ${(credits.limit - credits.used).toLocaleString()} credits`;
+    line.append(el);
+  }
+  for (const w of warnings) {
+    const el = document.createElement("div");
+    el.className = `warning ${w.level}`;
+    el.innerHTML = WARNING_ICON;
+    el.append(w.text);
+    footer.prepend(el);
+  }
+  alerts = warnings.length;
+  $("panel").classList.toggle("alert", alerts > 0);
+  paintLatency();
+}
+
+listen("xuan://event", ({ payload }) => handlers[payload.type]?.(payload));
+invoke("is_running").then((on) => setRunning(on, on ? "listening" : "idle"));
+
+// ---- controls ----
+$("record").onclick = () => {
+  $("record").classList.add("busy");
+  $("status").textContent = running ? "Stopping…" : "Starting…";
+  invoke(running ? "stop" : "start");
+};
+$("clear").onclick = () => {
+  rows.clear();
+  newest = null;
+  feed.querySelectorAll(".line, .error").forEach((el) => el.remove());
+  $("latest").classList.remove("show");
+  caption();
+  closeMenu();
+};
+$("close").onclick = () => appWindow.close();
+
+const menu = $("menu"), more = $("more");
+function closeMenu() { menu.classList.remove("open"); more.setAttribute("aria-expanded", false); }
+more.onclick = () => more.setAttribute("aria-expanded", menu.classList.toggle("open"));
+addEventListener("pointerdown", (e) => { if (!e.target.closest("#menu, #more")) closeMenu(); });
+addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
+addEventListener("blur", closeMenu);
+
+function setSource(shown) {
+  document.body.classList.toggle("no-src", !shown);
+  $("source").setAttribute("aria-checked", shown);
+  store.setItem("showSource", shown);
+  if (follow) feed.scrollTop = feed.scrollHeight;
+}
+$("source").onclick = () => setSource(document.body.classList.contains("no-src"));
+setSource(store.getItem("showSource") !== "false");
+
+// The desktop app resizes its window here; the website preview asks the page around it to.
+function setMode(mode) {
+  document.body.classList.toggle("caption", mode === "caption");
+  $("mode").setAttribute("aria-checked", mode === "caption");
+  store.setItem("mode", mode);
+  closeMenu();
+  caption();
+  if (embedded) parent.postMessage({ preview: "mode", mode }, "*");
+  if (follow) feed.scrollTop = feed.scrollHeight;
+}
+$("mode").onclick = () => setMode(document.body.classList.contains("caption") ? "transcript" : "caption");
+$("expand").onclick = () => setMode("transcript");
+if (store.getItem("mode") === "caption") setMode("caption");
+
+// ---- appearance: follows the system until a theme is picked, then remembers the choice ----
+const prefersLight = matchMedia("(prefers-color-scheme: light)");
+const stillMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let theme = store.getItem("theme") || "system";
+function paintTheme(animate) {
+  const resolved = theme === "system" ? (prefersLight.matches ? "light" : "dark") : theme;
+  const swap = () => { document.documentElement.dataset.theme = resolved; };
+  if (animate && document.startViewTransition && !stillMotion.matches) document.startViewTransition(swap);
+  else swap();
+  $("theme").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.theme === theme));
+  if (embedded) parent.postMessage({ preview: "theme", theme: resolved }, "*");
+}
+function setTheme(next) {
+  theme = next;
+  store.setItem("theme", theme);
+  paintTheme(true);
+}
+$("theme").onclick = (e) => { const b = e.target.closest("button"); if (b) setTheme(b.dataset.theme); };
+prefersLight.addEventListener("change", () => paintTheme(true));
+paintTheme(false);
+
+function setDirection(reverse) {
+  $("from").textContent = reverse ? "English" : "Chinese";
+  $("to").textContent = reverse ? "Chinese" : "English";
+}
+
+// ---- text size: the menu stepper and ⌘− / ⌘+, remembered between launches ----
+const SCALES = [0.85, 1, 1.15, 1.3, 1.5, 1.75, 2, 2.4];
+let scaleIndex = Math.max(0, SCALES.indexOf(Number(store.getItem("textScale")) || 1));
+function applyScale() {
+  const scale = SCALES[scaleIndex];
+  document.documentElement.style.setProperty("--text-scale", scale);
+  store.setItem("textScale", scale);
+  $("scale").textContent = `${Math.round(scale * 100)}%`;
+  $("smaller").disabled = scaleIndex === 0;
+  $("bigger").disabled = scaleIndex === SCALES.length - 1;
+  if (follow) feed.scrollTop = feed.scrollHeight;
+}
+function resize(step) {
+  scaleIndex = Math.min(SCALES.length - 1, Math.max(0, scaleIndex + step));
+  applyScale();
+}
+$("smaller").onclick = () => resize(-1);
+$("bigger").onclick = () => resize(1);
+addEventListener("keydown", (e) => {
+  if (!e.metaKey) return;
+  if (e.key === "=" || e.key === "+") { e.preventDefault(); resize(1); }
+  if (e.key === "-") { e.preventDefault(); resize(-1); }
+});
+applyScale();
+document.querySelectorAll(".resize").forEach((g) => {
+  g.addEventListener("mousedown", (e) => { e.preventDefault(); appWindow.startResizeDragging(g.dataset.dir); });
+});
+
+// In the app the header is a native drag region. In the preview the page moves the frame instead.
+if (embedded) {
+  addEventListener("pointerdown", (e) => {
+    if (!e.target.closest("[data-tauri-drag-region]") || e.target.closest("button")) return;
+    let x = e.screenX, y = e.screenY;
+    const move = (m) => {
+      parent.postMessage({ preview: "drag", dx: m.screenX - x, dy: m.screenY - y }, "*");
+      x = m.screenX; y = m.screenY;
+    };
+    const stop = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", stop); };
+    addEventListener("pointermove", move);
+    addEventListener("pointerup", stop);
+    e.target.setPointerCapture?.(e.pointerId);
+  });
+}
+</script>
+</body>
+</html>

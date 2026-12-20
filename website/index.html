@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Xuan — Live Chinese and English subtitles</title>
+  <meta name="description" content="Xuan floats live Chinese and English subtitles over any call or video your computer plays.">
+  <meta name="theme-color" content="#0c0d0b">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script>document.documentElement.classList.add('js')</script>
+  <script src="site.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <svg hidden>
+    <symbol id="mark" viewBox="0 0 24 24"><rect x="1" y="5" width="15" height="5.5" rx="2.75"/><rect x="8" y="13.5" width="15" height="5.5" rx="2.75" opacity=".45"/></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke-linejoin="round"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="2.5"/></symbol>
+    <symbol id="i-replay" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect width="13" height="13" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol>
+    <symbol id="i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></symbol>
+    <symbol id="i-cam" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10.5 5-3v9l-5-3"/></symbol>
+    <symbol id="i-end" viewBox="0 0 24 24"><path d="M3.5 14.8c0-2.300 3.800-4.100 8.500-4.100s8.500 1.800 8.500 4.100v.9c0 .7-.7 1.200-1.400 1l-2.600-.8c-.5-.2-.8-.6-.8-1.100v-1.200c-2.400-.7-5-.7-7.400 0v1.200c0 .5-.3.900-.8 1.100l-2.600.8c-.7.200-1.400-.3-1.400-1z"/></symbol>
+    <symbol id="i-wait" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></symbol>
+  </svg>
+
+  <header class="nav" data-tone="dark">
+    <div class="nav-in">
+      <a class="brand" href="#home" aria-label="Xuan home"><svg class="mark"><use href="#mark"/></svg>xuan</a>
+      <nav id="menu" aria-label="Main">
+        <a href="#features">Features</a>
+        <a href="#speed">Speed</a>
+        <a href="#faq">FAQ</a>
+        <a href="https://github.com/x34-dzt/xuan">GitHub<svg class="icon"><use href="#i-out"/></svg></a>
+      </nav>
+      <a class="btn small solid" href="#start">Get started</a>
+      <button class="menu" aria-label="Menu" aria-expanded="false" aria-controls="menu"><i></i><i></i></button>
+    </div>
+  </header>
+
+  <section class="hero dark" id="home">
+    <div class="hero-in">
+      <div class="hero-copy">
+        <h1>
+          <span class="heard"><span class="w">Hear</span> <span class="w">it</span> <span class="w">in</span> <span class="w"><span class="lang" data-role="source">Chinese</span></span></span>
+          <span class="read"><span class="w">Read</span> <span class="w">it</span> <span class="w">in</span> <span class="w"><span class="lang" data-role="target">English</span></span></span>
+        </h1>
+        <p class="lede">Xuan floats live subtitles over any call or video your computer plays. Read what they’re saying, in your language, as they speak.</p>
+        <div class="actions">
+          <a class="btn solid" href="#start">Get started</a>
+          <button class="btn line" id="play" data-noun=" demo"><svg class="icon"><use href="#i-play"/></svg><span>Play demo</span></button>
+        </div>
+      </div>
+
+      <div class="desk">
+        <div class="call" aria-hidden="true">
+          <div class="call-bar"><i></i><i></i><i></i><span>Call</span></div>
+          <div class="tiles">
+            <div class="tile" data-speaker="0"><span class="face">S1</span><span class="name">Speaker 1</span></div>
+            <div class="tile" data-speaker="1"><span class="face">S2</span><span class="name">Speaker 2</span></div>
+          </div>
+          <div class="call-tools">
+            <span><svg class="icon"><use href="#i-mic"/></svg></span>
+            <span><svg class="icon"><use href="#i-cam"/></svg></span>
+            <span class="end"><svg class="icon"><use href="#i-end"/></svg></span>
+          </div>
+        </div>
+        <div class="float" id="float" data-mode="transcript">
+          <iframe src="overlay-next.html" title="Interactive Xuan overlay with simulated audio" data-demo></iframe>
+          <button hidden id="restore">Reopen overlay</button>
+        </div>
+      </div>
+
+      <div class="demo-bar">
+        <div class="seg" id="layout" role="group" aria-label="Layout">
+          <button aria-pressed="true" data-mode="transcript">Transcript</button>
+          <button aria-pressed="false" data-mode="caption">Caption</button>
+        </div>
+        <div class="seg" id="direction" role="group" aria-label="Translation direction">
+          <button aria-pressed="true" data-reverse="0">Chinese to English</button>
+          <button aria-pressed="false" data-reverse="1">English to Chinese</button>
+        </div>
+        <span class="demo-note">Sample dialogue, simulated audio</span>
+        <button class="quiet" id="replay"><svg class="icon"><use href="#i-replay"/></svg>Replay</button>
+      </div>
+    </div>
+  </section>
+
+  <main class="sheet">
+    <section class="band" id="features" data-tone="light">
+      <div class="wrap rails">
+        <div class="head" data-reveal>
+          <h2>Stay in the conversation<span>not a sentence behind</span></h2>
+          <p>Xuan listens to what your computer plays, never your microphone, and writes each sentence in your language while the reply is still on its way.</p>
+        </div>
+
+        <div class="cards">
+          <article class="card wide" data-reveal>
+            <div class="card-text">
+              <h3>Catch the nuance</h3>
+              <p>Xuan translates like a subtitler, with natural word order, idioms by meaning and the same tone. A grey draft appears while they are still talking, and the final line replaces it when the sentence ends.</p>
+            </div>
+            <div class="mini" data-demo="draft">
+              <div class="mini-row"><div class="mini-meta"><b class="s2">S2</b><span lang="zh-Hans">等一下，给你看看。</span><i>349 ms</i></div><p>Wait, let me show you.</p></div>
+              <div class="mini-row"><div class="mini-meta"><b class="s1">S1</b><span lang="zh-Hans">哇，天空是粉色的！</span><i>292 ms</i></div><p>Wow, the sky is pink!</p></div>
+              <div class="mini-row" data-live><div class="mini-meta"><b class="s2">S2</b><span lang="zh-Hans" data-zh>像我们第一次见面那天。</span><i data-ms>325 ms</i></div><p data-en>Just like the day we met.</p></div>
+              <button class="again" aria-label="Replay this example"><svg class="icon"><use href="#i-replay"/></svg></button>
+            </div>
+          </article>
+
+          <article class="card narrow" data-reveal>
+            <div class="card-text">
+              <h3>Keep your place</h3>
+              <p>The window floats above every app. Drag it, resize it, change the text size, and hide the original speech when the translation is all you need.</p>
+            </div>
+            <div class="mini" data-demo="controls">
+              <div class="mini-bar">
+                <span class="dot"></span><b>xuan</b><span class="time">02:14</span>
+                <span class="grow"></span>
+                <button data-size="-1" aria-label="Smaller text">A−</button>
+                <button data-size="1" aria-label="Bigger text">A+</button>
+                <button class="on" data-source aria-pressed="true" aria-label="Show original speech" lang="zh-Hans">中</button>
+              </div>
+              <div class="mini-row"><div class="mini-meta"><b class="s1">S1</b><span lang="zh-Hans">你还记得啊？</span><i>308 ms</i></div><p>You still remember?</p></div>
+              <div class="mini-row"><div class="mini-meta"><b class="s2">S2</b><span lang="zh-Hans">当然记得。</span><i>340 ms</i></div><p>Of course I do.</p></div>
+            </div>
+          </article>
+
+          <article class="card full" data-reveal>
+            <div class="card-text">
+              <h3>Switch without a pause</h3>
+              <p>When a translation provider hits its rate limit, the next one takes the line before any text has streamed. Dropped connections reconnect on their own, and the footer warns before credits run out.</p>
+            </div>
+            <div class="mini" data-demo="failover">
+              <div class="mini-row"><div class="mini-meta"><b class="s1">S1</b><span lang="zh-Hans">等一下，给你看看。</span><i>cerebras · 349 ms</i></div><p>Wait, let me show you.</p></div>
+              <div class="mini-row" data-live><div class="mini-meta"><b class="s2">S2</b><span lang="zh-Hans">还没，太阳刚要落山。</span><i data-ms>groq · 155 ms</i></div><p data-en>Almost. The sun’s just setting.</p></div>
+              <div class="mini-foot">
+                <span class="prov cooling" data-provider="cerebras"><svg class="icon"><use href="#i-wait"/></svg><span>cerebras, rate limited</span></span>
+                <span class="prov up" data-provider="groq"><svg class="icon"><use href="#i-ok"/></svg><span>groq</span></span>
+              </div>
+              <button class="again" aria-label="Replay this example"><svg class="icon"><use href="#i-replay"/></svg></button>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="band speed dark" id="speed" data-tone="dark">
+      <div class="wrap">
+        <div class="head" data-reveal>
+          <h2>English in about 0.8 seconds<span>after they stop talking</span></h2>
+          <p>That count includes the pause that tells Xuan a sentence has ended. A draft is already on screen while they speak.</p>
+        </div>
+
+        <div class="run" data-reveal>
+          <div class="run-top">
+            <div class="pair">
+              <p class="source"><b class="s1">S1</b><span lang="zh-Hans">你还记得啊？</span></p>
+              <p class="target" aria-label="You still remember?"><span class="w">You</span> <span class="w">still</span> <span class="w">remember?</span></p>
+            </div>
+            <div class="clock"><output id="clock">840</output><span>ms</span></div>
+          </div>
+          <ol class="track">
+            <li style="--span:400"><i></i><span>The pause that ends a sentence</span><b>400 ms</b></li>
+            <li style="--span:100"><i></i><span>Transcript</span><b>100–200 ms</b></li>
+            <li style="--span:340"><i></i><span>First translated word</span><b>about a third of a second</b></li>
+          </ol>
+          <div class="run-foot">
+            <span>Measured on real runs. Yours depend on your translation provider and connection.</span>
+            <button class="btn small line" id="rerun"><svg class="icon"><use href="#i-replay"/></svg>Run it again</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="faq" data-tone="light">
+      <div class="wrap rails split">
+        <div class="head" data-reveal>
+          <h2>Questions<span>before you set it up</span></h2>
+        </div>
+        <div class="faq" data-reveal>
+          <div class="qa open">
+            <h3><button id="q1" aria-expanded="true" aria-controls="a1">Can we each use our own language?<svg class="icon"><use href="#i-plus"/></svg></button></h3>
+            <div class="answer" id="a1" role="region" aria-labelledby="q1"><div><p>Yes. Set Chinese to English on one computer and English to Simplified Chinese on the other. Each person reads subtitles for the voice coming through their call.</p></div></div>
+          </div>
+          <div class="qa">
+            <h3><button id="q2" aria-expanded="false" aria-controls="a2">What audio does Xuan hear?<svg class="icon"><use href="#i-plus"/></svg></button></h3>
+            <div class="answer" id="a2" role="region" aria-labelledby="q2"><div><p>Xuan captures system audio, which is whatever your computer sends to the speakers or headphones. Your microphone is never picked up. ElevenLabs transcribes the audio, and your translation provider receives the transcript with the last few lines as context.</p></div></div>
+          </div>
+          <div class="qa">
+            <h3><button id="q3" aria-expanded="false" aria-controls="a3">How much does it cost?<svg class="icon"><use href="#i-plus"/></svg></button></h3>
+            <div class="answer" id="a3" role="region" aria-labelledby="q3"><div><p>You use your own API keys. ElevenLabs bills for recording time, silence included, at about 2,000 credits an hour. Translation depends on your provider and how much is said. The overlay shows the credits you have left.</p></div></div>
+          </div>
+          <div class="qa">
+            <h3><button id="q4" aria-expanded="false" aria-controls="a4">Can I use it with videos?<svg class="icon"><use href="#i-plus"/></svg></button></h3>
+            <div class="answer" id="a4" role="region" aria-labelledby="q4"><div><p>Yes. Play the video in your usual browser or player and press Record. Xuan hears everything the computer plays, so close other audio first. Background music makes speech recognition mishear more often.</p></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="start" data-tone="light">
+      <div class="wrap rails split">
+        <div class="head" data-reveal>
+          <p class="label">macOS and Windows</p>
+          <h2>Start listening<span>with your own keys</span></h2>
+          <p>Set up your speech and translation keys, choose your language direction, then press Record in the overlay.</p>
+          <div class="actions">
+            <a class="btn solid" href="https://github.com/x34-dzt/xuan#setup">Setup guide<svg class="icon nudge"><use href="#i-out"/></svg></a>
+            <a class="btn line" href="https://github.com/x34-dzt/xuan">View source</a>
+          </div>
+        </div>
+        <div class="setup" data-reveal>
+          <div class="term">
+            <div class="term-bar"><span>Terminal</span><button class="quiet" id="copy"><svg class="icon"><use href="#i-copy"/></svg><span>Copy</span></button></div>
+            <pre><code id="commands">git clone git@github.com:x34-dzt/xuan.git
+cd xuan
+cp .env.example .env <span class="dim"># then fill in your keys</span>
+./run.sh</code></pre>
+          </div>
+          <ol class="steps">
+            <li><b>1</b><div><h3>Add your keys</h3><p>ElevenLabs for speech, Cerebras or Groq for translation.</p></div></li>
+            <li><b>2</b><div><h3>Choose a direction</h3><p>Chinese to English, or English to Simplified Chinese.</p></div></li>
+            <li><b>3</b><div><h3>Press Record</h3><p>Play anything with speech and read along.</p></div></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <footer class="foot dark" data-tone="dark">
+      <div class="wrap">
+        <div class="foot-top">
+          <div>
+            <a class="brand" href="#home" aria-label="Xuan home"><svg class="mark"><use href="#mark"/></svg>xuan</a>
+            <p>Live Chinese and English subtitles for calls and videos.</p>
+          </div>
+          <nav aria-label="Footer">
+            <div><h4>Product</h4><a href="#features">Features</a><a href="#speed">Speed</a><a href="#faq">FAQ</a></div>
+            <div><h4>Get started</h4><a href="https://github.com/x34-dzt/xuan#setup">Setup guide</a><a href="https://github.com/x34-dzt/xuan">GitHub</a></div>
+          </nav>
+        </div>
+        <div class="foot-base">
+          <span>The demo on this page is simulated. Its transcripts, timings and credits are examples.</span>
+          <a href="#home">Back to top<svg class="icon"><use href="#i-up"/></svg></a>
+        </div>
+      </div>
+      <div class="wordmark" aria-hidden="true">xuan</div>
+    </footer>
+  </main>
+</body>
+</html>

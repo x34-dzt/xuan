@@ -1,0 +1,60 @@
+/* The overlay proposal page. Tokens, navigation, buttons, sections and footer come from style.css. */
+
+.lab .hero-in { padding-top:calc(var(--nav) + clamp(20px,4vh,48px)) }
+.lab h1 { font-size:clamp(34px,min(4.6vw,6.6vh),60px); letter-spacing:-.04em }
+.lab h1 > span { display:inline }
+.lab h1 .heard::after { content:' ' }
+.lab .lede { max-width:700px }
+
+.lab .desk { height:clamp(460px,60vh,600px); margin-top:clamp(20px,3.4vh,36px) }
+
+/* Now and proposed */
+.pair { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:56px }
+figure { margin:0; min-width:0 }
+.plate iframe { display:block; width:100%; height:100%; border:0; border-radius:inherit }
+.plate { display:grid; place-items:center; height:440px; padding:24px; border-radius:20px; background:linear-gradient(160deg,#2f332c,#151714 65%); box-shadow:0 0 0 1px var(--hair) }
+.pair figure + figure .plate { background:linear-gradient(160deg,#3b372d,#171613 65%) }
+.old,.new { width:min(100%,448px); height:100% }
+.old { border-radius:14px; background:rgb(10 10 12 / .82); box-shadow:0 0 0 1px rgb(255 255 255 / .09),0 24px 48px -20px rgb(0 0 0 / .7); overflow:hidden }
+.new { border-radius:18px; -webkit-backdrop-filter:blur(28px) saturate(1.5); backdrop-filter:blur(28px) saturate(1.5); box-shadow:0 24px 48px -20px rgb(0 0 0 / .7) }
+figcaption { margin-top:16px; font-size:15px; line-height:24px; color:var(--fg-2) }
+figcaption b { display:block; font-weight:500; color:var(--fg) }
+
+.changes { display:grid; grid-template-columns:repeat(3,1fr); gap:0 48px; margin-top:72px }
+.changes li { padding:24px 0 28px; border-top:1px solid var(--hair) }
+.changes b { display:block; font:500 13px/20px var(--mono); color:var(--fg-3) }
+.changes h3 { margin-top:12px; font-size:18px; font-weight:500; line-height:26px; letter-spacing:-.012em }
+.changes p { margin-top:6px; font-size:15px; line-height:24px; color:var(--fg-2) }
+
+/* States */
+.states { display:grid; grid-template-columns:repeat(3,1fr); gap:40px 16px; margin-top:56px }
+.states .plate { height:340px; padding:16px; background:linear-gradient(160deg,#30342d,#171916 65%) }
+.states figure:nth-child(even) .plate { background:linear-gradient(160deg,#3a362c,#181714 65%) }
+.states iframe { border-radius:18px; pointer-events:none; -webkit-backdrop-filter:blur(28px) saturate(1.5); backdrop-filter:blur(28px) saturate(1.5); box-shadow:0 24px 48px -20px rgb(0 0 0 / .7) }
+.states .short iframe { height:92px }
+
+@media (prefers-reduced-motion:no-preference) {
+  .lab .heard .w:nth-child(1) { --d:120 }
+  .lab .heard .w:nth-child(2) { --d:180 }
+  .lab .read .w:nth-child(1) { --d:460 }
+  .lab .read .w:nth-child(2) { --d:540 }
+  .lab .read .w:nth-child(3) { --d:620 }
+  .js .lab .lede { animation-delay:.75s }
+  .js .lab .desk { animation-delay:.9s }
+  .js .lab .demo-bar { animation-delay:1.3s }
+  .changes li:nth-child(3n + 2),.states figure:nth-child(3n + 2),.pair figure + figure { --i:1 }
+  .changes li:nth-child(3n),.states figure:nth-child(3n) { --i:2 }
+}
+
+@media (max-width:980px) {
+  .changes { grid-template-columns:1fr 1fr }
+  .states { grid-template-columns:1fr 1fr }
+}
+@media (max-width:720px) {
+  .lab h1 > span { display:block }
+  .lab h1 .heard::after { content:none }
+  .lab .desk { height:560px }
+  .pair,.changes,.states { grid-template-columns:1fr }
+  .pair { gap:32px }
+  .plate { height:400px; padding:12px }
+}

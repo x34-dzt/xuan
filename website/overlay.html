@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Xuan — Overlay proposal</title>
+  <meta name="description" content="A proposed layout for the Xuan subtitle overlay, next to the current one.">
+  <meta name="theme-color" content="#0c0d0b">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="overlay-page.css">
+  <script>document.documentElement.classList.add('js')</script>
+  <script src="site.js" defer></script>
+</head>
+<body>
+  <svg hidden>
+    <symbol id="mark" viewBox="0 0 24 24"><rect x="1" y="5" width="15" height="5.5" rx="2.75"/><rect x="8" y="13.5" width="15" height="5.5" rx="2.75" opacity=".45"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke-linejoin="round"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="2.5"/></symbol>
+    <symbol id="i-replay" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></symbol>
+    <symbol id="i-cam" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10.5 5-3v9l-5-3"/></symbol>
+    <symbol id="i-end" viewBox="0 0 24 24"><path d="M3.5 14.8c0-2.300 3.800-4.100 8.500-4.100s8.500 1.800 8.500 4.100v.9c0 .7-.7 1.200-1.400 1l-2.600-.8c-.5-.2-.8-.6-.8-1.100v-1.200c-2.400-.7-5-.7-7.400 0v1.200c0 .5-.3.900-.8 1.100l-2.600.8c-.7.200-1.400-.3-1.400-1z"/></symbol>
+  </svg>
+
+  <header class="nav" data-tone="dark">
+    <div class="nav-in">
+      <a class="brand" href="index.html" aria-label="Xuan home"><svg class="mark"><use href="#mark"/></svg>xuan</a>
+      <nav id="menu" aria-label="Main">
+        <a href="#home">Proposal</a>
+        <a href="#compare">Now and proposed</a>
+        <a href="#states">States</a>
+      </nav>
+      <a class="btn small solid" href="index.html">Back to the site</a>
+      <button class="menu" aria-label="Menu" aria-expanded="false" aria-controls="menu"><i></i><i></i></button>
+    </div>
+  </header>
+
+  <section class="hero dark lab" id="home">
+    <div class="hero-in">
+      <div class="hero-copy">
+        <h1><span class="heard"><span class="w">Same</span> <span class="w">subtitles,</span></span><span class="read"><span class="w">a</span> <span class="w">calmer</span> <span class="w">window</span></span></h1>
+        <p class="lede">A proposal for the overlay, in dark and light. The translation leads, the controls step back, and caption mode shows one line at a time. Drag it by its header.</p>
+      </div>
+
+      <div class="desk">
+        <div class="call" aria-hidden="true">
+          <div class="call-bar"><i></i><i></i><i></i><span>Call</span></div>
+          <div class="tiles">
+            <div class="tile" data-speaker="0"><span class="face">S1</span><span class="name">Speaker 1</span></div>
+            <div class="tile" data-speaker="1"><span class="face">S2</span><span class="name">Speaker 2</span></div>
+          </div>
+          <div class="call-tools">
+            <span><svg class="icon"><use href="#i-mic"/></svg></span>
+            <span><svg class="icon"><use href="#i-cam"/></svg></span>
+            <span class="end"><svg class="icon"><use href="#i-end"/></svg></span>
+          </div>
+        </div>
+        <div class="float" id="float" data-mode="transcript">
+          <iframe src="overlay-next.html" title="Proposed Xuan overlay with simulated audio" data-demo data-themed></iframe>
+        </div>
+      </div>
+
+      <div class="demo-bar">
+        <div class="seg" id="layout" role="group" aria-label="Layout">
+          <button aria-pressed="true" data-mode="transcript">Transcript</button>
+          <button aria-pressed="false" data-mode="caption">Caption</button>
+        </div>
+        <div class="seg" id="direction" role="group" aria-label="Translation direction">
+          <button aria-pressed="true" data-reverse="0">Chinese to English</button>
+          <button aria-pressed="false" data-reverse="1">English to Chinese</button>
+        </div>
+        <div class="seg" id="appearance" role="group" aria-label="Appearance">
+          <button aria-pressed="true" data-theme="dark">Dark</button>
+          <button aria-pressed="false" data-theme="light">Light</button>
+        </div>
+        <span class="demo-note">Sample dialogue, simulated audio</span>
+        <button class="quiet" id="play"><svg class="icon"><use href="#i-play"/></svg><span>Play</span></button>
+        <button class="quiet" id="replay"><svg class="icon"><use href="#i-replay"/></svg>Replay</button>
+      </div>
+    </div>
+  </section>
+
+  <main class="sheet">
+    <section class="band" id="compare" data-tone="light">
+      <div class="wrap rails">
+        <div class="head" data-reveal>
+          <h2>Now and proposed<span>the same dialogue in both</span></h2>
+          <p>Every feature of the current window is still here. What changes is where your eye lands first.</p>
+        </div>
+
+        <div class="pair" data-reveal>
+          <figure>
+            <div class="plate"><div class="old"><iframe src="preview.html" title="Current Xuan overlay with simulated audio" data-demo></iframe></div></div>
+            <figcaption><b>Now</b>Six buttons and a latency badge in the header, a rule under every line, and every line at the same strength.</figcaption>
+          </figure>
+          <figure>
+            <div class="plate"><div class="new"><iframe src="overlay-next.html" title="Proposed Xuan overlay with simulated audio" data-demo data-themed></iframe></div></div>
+            <figcaption><b>Proposed</b>One action and a menu, no rules, and the newest line brightest.</figcaption>
+          </figure>
+        </div>
+
+        <ol class="changes">
+          <li data-reveal><b>1</b><h3>Translation leads</h3><p>The newest line is the brightest thing in the window. Older lines step back, and each speaker is named once per turn, in a gutter.</p></li>
+          <li data-reveal><b>2</b><h3>One action, one menu</h3><p>Record stays in reach. Text size, original speech, clear and quit move into a menu, and ⌘+ and ⌘− still work.</p></li>
+          <li data-reveal><b>3</b><h3>Direction in view</h3><p>The header says which way Xuan is translating, in words anyone can read.</p></li>
+          <li data-reveal><b>4</b><h3>Light and dark</h3><p>The window follows the system until you pick one, then remembers it. Both keep the same contrast between source, translation and status.</p></li>
+          <li data-reveal><b>5</b><h3>Quiet status</h3><p>Latency, providers and time left share one line. A warning gets a line of its own only when there is one.</p></li>
+          <li data-reveal><b>6</b><h3>Caption mode</h3><p>Two lines, like subtitles on a film, for when a full transcript is more than you need.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="band dark" id="states" data-tone="dark">
+      <div class="wrap">
+        <div class="head" data-reveal>
+          <h2>Every state has a place<span>and none of them shout</span></h2>
+        </div>
+        <div class="states">
+          <figure data-reveal><div class="plate"><iframe src="overlay-next.html?state=idle" title="Proposed overlay, ready" tabindex="-1" data-themed></iframe></div><figcaption><b>Ready</b>Before you press Record.</figcaption></figure>
+          <figure data-reveal><div class="plate"><iframe src="overlay-next.html?state=listening" title="Proposed overlay, listening" tabindex="-1" data-themed></iframe></div><figcaption><b>Listening</b>A grey draft while they are still speaking.</figcaption></figure>
+          <figure data-reveal><div class="plate"><iframe src="overlay-next.html?state=limited" title="Proposed overlay, provider rate limited" tabindex="-1" data-themed></iframe></div><figcaption><b>Rate limited</b>The warning names the provider that took over.</figcaption></figure>
+          <figure data-reveal><div class="plate"><iframe src="overlay-next.html?state=low" title="Proposed overlay, credits low" tabindex="-1" data-themed></iframe></div><figcaption><b>Credits low</b>Time left becomes a warning before it runs out.</figcaption></figure>
+          <figure data-reveal><div class="plate"><iframe src="overlay-next.html?state=plain" title="Proposed overlay, original speech hidden" tabindex="-1" data-themed></iframe></div><figcaption><b>Original hidden</b>The translation on its own.</figcaption></figure>
+          <figure data-reveal><div class="plate short"><iframe src="overlay-next.html?state=caption" title="Proposed overlay, caption mode" tabindex="-1" data-themed></iframe></div><figcaption><b>Caption mode</b>The current line and nothing else.</figcaption></figure>
+        </div>
+      </div>
+    </section>
+
+    <footer class="foot dark" data-tone="dark">
+      <div class="wrap">
+        <div class="foot-top">
+          <div>
+            <a class="brand" href="index.html" aria-label="Xuan home"><svg class="mark"><use href="#mark"/></svg>xuan</a>
+            <p>A design proposal. The app itself has not changed.</p>
+          </div>
+          <nav aria-label="Footer">
+            <div><h4>This page</h4><a href="#home">Proposal</a><a href="#compare">Now and proposed</a><a href="#states">States</a></div>
+            <div><h4>Xuan</h4><a href="index.html">Website</a><a href="https://github.com/x34-dzt/xuan">GitHub</a></div>
+          </nav>
+        </div>
+        <div class="foot-base">
+          <span>The overlays on this page are simulated. Their transcripts, timings and credits are examples.</span>
+          <a href="#home">Back to top<svg class="icon"><use href="#i-up"/></svg></a>
+        </div>
+      </div>
+      <div class="wordmark" aria-hidden="true">xuan</div>
+    </footer>
+  </main>
+</body>
+</html>
