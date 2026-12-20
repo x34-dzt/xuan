@@ -15,6 +15,7 @@ use tokio_util::sync::CancellationToken;
 
 /// After the audio source ends, how long to wait for the last transcripts.
 const DRAIN_TIMEOUT: Duration = Duration::from_secs(4);
+const DIAGNOSTIC_INTERVAL: Duration = Duration::from_secs(5);
 const SENTENCE_END: [char; 7] = ['。', '！', '？', '…', '!', '?', '.'];
 
 /// One finished sentence, ready to translate.
@@ -55,6 +56,7 @@ pub async fn run(
     segments: mpsc::UnboundedSender<Segment>,
     cancel: CancellationToken,
 ) -> Result<()> {
+    crate::diagnostics::log(format_args!("[xuan] STT: model={}, language={}, PCM {} Hz", cfg.model, cfg.language, SAMPLE_RATE));
     let url = format!(
         "{}?model_id={}&audio_format=pcm_{SAMPLE_RATE}&language_code={}\
          &commit_strategy=vad&vad_silence_threshold_secs={}&diarize={}",
@@ -135,6 +137,54 @@ fn dispatch(outputs: Vec<Output>, events: &Events, segments: &mpsc::UnboundedSen
     }
 }
 
+#[derive(Default)]
+struct StreamDiagnostics {
+    chunks: u64,
+    nonzero_chunks: u64,
+    peak: u16,
+    partials: u64,
+    commits: u64,
+    empty_transcripts: u64,
+    malformed: u64,
+    other_messages: u64,
+}
+
+impl StreamDiagnostics {
+    fn sent(&mut self, chunk: &Chunk) {
+        let peak = chunk.iter().map(|sample| sample.unsigned_abs()).max().unwrap_or(0);
+        self.chunks += 1;
+        self.peak = self.peak.max(peak);
+        self.nonzero_chunks += u64::from(peak > 0);
+    }
+
+    fn received(&mut self, message: &ServerMessage<'_>) {
+        match message.message_type.as_ref() {
+            "partial_transcript" | "committed_transcript" if message.text.trim().is_empty() => {
+                self.empty_transcripts += 1;
+            }
+            "partial_transcript" => self.partials += 1,
+            "committed_transcript" => self.commits += 1,
+            "session_started" | "diarized_transcript" => {}
+            _ => self.other_messages += 1,
+        }
+    }
+
+    fn report(&self, label: &str) {
+        crate::diagnostics::log(format_args!(
+            "[xuan] STT {label}: sent {} chunks ({:.1}s audio), {} nonzero, peak {}/32768; received {} partials, {} commits, {} empty, {} malformed, {} other",
+            self.chunks,
+            self.chunks as f64 * 0.05,
+            self.nonzero_chunks,
+            self.peak,
+            self.partials,
+            self.commits,
+            self.empty_transcripts,
+            self.malformed,
+            self.other_messages,
+        ));
+    }
+}
+
 /// One connection's lifetime.
 async fn stream(
     mut ws: Socket,
@@ -150,19 +200,38 @@ async fn stream(
     let mut draining = false;
     let mut established = false;
     let dropped = |error: anyhow::Error, established| Ended::Dropped { error, established };
+    let mut diagnostics = StreamDiagnostics::default();
+    let mut diagnostic_tick = tokio::time::interval_at(
+        Instant::now() + DIAGNOSTIC_INTERVAL,
+        DIAGNOSTIC_INTERVAL,
+    );
+    diagnostic_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
 
     let ended = loop {
         tokio::select! {
             biased;
             _ = cancel.cancelled() => break Ended::Done,
             _ = &mut drain, if draining => break Ended::Done,
+            _ = diagnostic_tick.tick() => {
+                if diagnostics.partials == 0 && diagnostics.commits == 0 {
+                    diagnostics.report("waiting for speech");
+                }
+            },
             frame = ws.next() => match frame {
                 None => break if draining { Ended::Done } else { dropped(anyhow::anyhow!("connection closed"), established) },
                 Some(Err(e)) => break dropped(e.into(), established),
                 Some(Ok(Message::Text(text))) => {
-                    let Ok(msg) = serde_json::from_str::<ServerMessage>(&text) else {
-                        continue; // An unknown message shape shouldn't end the session.
+                    let msg = match serde_json::from_str::<ServerMessage>(&text) {
+                        Ok(msg) => msg,
+                        Err(error) => {
+                            diagnostics.malformed += 1;
+                            if diagnostics.malformed == 1 {
+                                crate::diagnostics::log(format_args!("[xuan] STT unreadable message: {:?} at line {}, column {}", error.classify(), error.line(), error.column()));
+                            }
+                            continue;
+                        }
                     };
+                    diagnostics.received(&msg);
                     established |= msg.message_type == "session_started";
                     dispatch(state.on_message(msg, &text, Instant::now()), events, segments);
                 }
@@ -187,6 +256,9 @@ async fn stream(
                 if let Err(e) = ws.send(msg).await {
                     break dropped(e.into(), established);
                 }
+                if let Some(chunk) = chunk.as_ref() {
+                    diagnostics.sent(chunk);
+                }
                 if done {
                     draining = true;
                     drain.as_mut().reset(Instant::now() + DRAIN_TIMEOUT);
@@ -194,6 +266,7 @@ async fn stream(
             },
         }
     };
+    diagnostics.report("connection summary");
     let _ = ws.close(None).await;
     ended
 }
@@ -361,6 +434,28 @@ fn encode(chunk: &Chunk, commit: bool, scratch: &mut Vec<u8>) -> Message {
 mod tests {
     use super::*;
     use crate::audio::CHUNK_SAMPLES;
+
+    #[test]
+    fn diagnostics_distinguish_silence_signal_and_transcripts() {
+        let mut diagnostics = StreamDiagnostics::default();
+        diagnostics.sent(&[0; CHUNK_SAMPLES]);
+        let mut audio = [0; CHUNK_SAMPLES];
+        audio[0] = i16::MIN;
+        diagnostics.sent(&audio);
+        for message in [
+            r#"{"message_type":"partial_transcript","text":""}"#,
+            r#"{"message_type":"partial_transcript","text":"你好"}"#,
+            r#"{"message_type":"committed_transcript","text":"你好。"}"#,
+        ] {
+            diagnostics.received(&serde_json::from_str(message).unwrap());
+        }
+        assert_eq!(diagnostics.chunks, 2);
+        assert_eq!(diagnostics.nonzero_chunks, 1);
+        assert_eq!(diagnostics.peak, 32768);
+        assert_eq!(diagnostics.empty_transcripts, 1);
+        assert_eq!(diagnostics.partials, 1);
+        assert_eq!(diagnostics.commits, 1);
+    }
 
     fn cfg() -> SttConfig {
         SttConfig {

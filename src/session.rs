@@ -100,7 +100,14 @@ pub async fn run(app: &App, source: &Source, cancel: CancellationToken) -> Resul
     // Keeps system capture alive for the whole session; dropped when the session ends.
     let _capture = match source {
         Source::SystemAudio => {
-            let capture = Loopback::start(audio_tx)?;
+            let capture = match Loopback::start(audio_tx, app.events.clone()) {
+                Ok(capture) => capture,
+                Err(error) => {
+                    app.events.error(format!("{error:#}"));
+                    app.events.status(false, "could not start audio capture");
+                    return Err(error);
+                }
+            };
             app.events.status(true, format!("capturing {}", capture.device));
             Some(capture)
         }

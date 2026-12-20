@@ -2,6 +2,9 @@
 /target/
 /overlay/gen/
 
+# Local feature implementation plans
+/plans/
+
 # Secrets: real keys live in .env, which is never committed. Copy .env.example to start.
 .env
 .env.*
@@ -17,3 +20,6 @@
 .idea/
 .vscode/
 *.swp
+
+# Packaged builds (the Windows zip contains real keys)
+/dist/

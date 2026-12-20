@@ -19,6 +19,7 @@
         "transparent": true,
         "decorations": false,
         "alwaysOnTop": true,
+        "acceptFirstMouse": true,
         "visibleOnAllWorkspaces": true,
         "skipTaskbar": true,
         "resizable": true,
@@ -27,5 +28,5 @@
       }
     ]
   },
-  "bundle": { "active": false, "icon": ["icons/icon.png"] }
+  "bundle": { "active": false, "icon": ["icons/icon.png", "icons/icon.ico", "icons/icon.icns"] }
 }

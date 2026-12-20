@@ -5,6 +5,7 @@
 
 pub mod audio;
 pub mod config;
+pub mod diagnostics;
 pub mod event;
 pub mod health;
 pub mod session;

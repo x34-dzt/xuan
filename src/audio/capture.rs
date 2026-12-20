@@ -1,4 +1,5 @@
 use super::{Chunk, Chunker};
+use crate::event::Events;
 use anyhow::{Context, Result, bail};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use std::time::Duration;
@@ -13,7 +14,7 @@ pub struct Loopback {
 }
 
 impl Loopback {
-    pub fn start(tx: mpsc::UnboundedSender<Chunk>) -> Result<Self> {
+    pub fn start(tx: mpsc::UnboundedSender<Chunk>, events: Events) -> Result<Self> {
         let device = cpal::default_host()
             .default_output_device()
             .context("no default output device")?;
@@ -23,6 +24,10 @@ impl Loopback {
             bail!("{name} uses {:?} samples; only f32 is supported", supported.sample_format());
         }
         let config = supported.config();
+        crate::diagnostics::log(format_args!(
+            "[xuan] Audio device: {name}; {} Hz, {} channels, {:?}",
+            config.sample_rate, config.channels, supported.sample_format()
+        ));
         let channels = usize::from(config.channels);
         let mut chunker = Chunker::new(config.sample_rate);
 
@@ -38,7 +43,7 @@ impl Loopback {
         let stream = device.build_input_stream(
             config,
             on_data,
-            |e| eprintln!("audio capture error: {e}"),
+            move |e| events.error(format!("Audio capture error: {e}")),
             Some(Duration::from_secs(5)),
         )?;
         stream.play()?;
