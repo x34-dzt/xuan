@@ -201,3 +201,12 @@ compares translation latency across providers on the same lines.
   similar-sounding words. The translator can only translate what it is given.
 - Long speech split into multiple segments can produce repeated translation phrasing. Speaker
   changes inside a segment and automatic audio-device switching remain areas for improvement.
+
+## License
+
+All rights reserved. You may download, build and run xuan for personal use with your own
+API keys. You may not redistribute it, share modified versions or use it commercially without
+permission. See [LICENSE](LICENSE).
+
+Xuan is developed by one person and does not accept contributions; pull requests will be
+closed without review.

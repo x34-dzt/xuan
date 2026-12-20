@@ -1,0 +1,31 @@
+Copyright (c) 2026 x34-dzt. All rights reserved.
+
+This software and its source code ("the Software") are the property of the
+copyright holder. The source code is published so that people can read it and
+run it. It is not open source.
+
+Permission is granted to any person to download the Software, build it, and run
+it on their own computers, for personal use, with their own API keys and
+accounts for third-party services.
+
+Everything not granted above is reserved. In particular, without prior written
+permission from the copyright holder, you may not:
+
+  1. copy, publish, distribute, sublicense or sell the Software or any part of
+     it, in source or compiled form;
+  2. distribute modified versions of the Software, or works based on it;
+  3. use the Software, or any part of it, in a commercial product or service.
+
+You may keep modifications on your own computers for your personal use, but you
+may not share them.
+
+The copyright holder does not accept contributions. Pull requests and patches
+will be closed without review.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. YOU ARE RESPONSIBLE FOR
+ANY CHARGES FROM THIRD-PARTY SERVICES THAT YOU USE WITH THE SOFTWARE.

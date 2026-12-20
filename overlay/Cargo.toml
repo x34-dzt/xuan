@@ -2,6 +2,8 @@
 name = "xuan-overlay"
 version = "0.1.0"
 edition = "2024"
+license-file = "../LICENSE"
+publish = false
 
 [build-dependencies]
 tauri-build = { version = "2.8", features = [] }
