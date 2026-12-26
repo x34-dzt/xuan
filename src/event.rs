@@ -8,6 +8,7 @@ use tokio::sync::broadcast;
 #[derive(Clone, Debug, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Event {
+    Engine { selected: crate::config::Engine, switchable: bool, available: Vec<crate::config::Engine> },
     Status { running: bool, detail: Arc<str> },
     /// Live, still-changing transcript of the current sentence. Empty clears it.
     Partial { text: Arc<str> },

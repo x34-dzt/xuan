@@ -65,29 +65,50 @@ impl Router {
         futures_util::future::join_all(self.providers.iter().map(|(_, llm)| llm.warm_up())).await;
     }
 
+    /// OpenRouter serves speech and chat on the same origin. A clone shares the warm pool.
+    pub(crate) fn primary_client(&self) -> reqwest::Client {
+        self.providers[0].1.http.clone()
+    }
+
     /// Every provider's state, in order of preference.
     pub fn health(&self) -> Vec<ProviderHealth> {
         self.providers.iter().map(|(_, llm)| llm.health()).collect()
     }
 
+    pub fn reset_session(&self) {
+        for (_, llm) in &self.providers {
+            llm.reset_session();
+        }
+    }
+
+    fn draft_index(&self) -> Option<usize> {
+        let (name, primary) = &self.providers[self.draft];
+        if primary.available() {
+            Some(self.draft)
+        } else if name.starts_with("openrouter") {
+            self.providers.iter().position(|(_, llm)| llm.available())
+        } else {
+            None
+        }
+    }
+
     /// Whether a draft would be sent right now.
     pub fn can_draft(&self) -> bool {
-        self.providers[self.draft].1.available()
+        self.draft_index().is_some()
     }
 
     pub async fn translate(&self, user: &str, priority: Priority, mut on_delta: impl FnMut(&str)) -> Result<Routed> {
         if priority == Priority::Draft {
-            let (name, llm) = &self.providers[self.draft];
-            if !llm.available() {
-                return Err(anyhow!("{name} is rate-limited; draft skipped"));
-            }
+            let index = self.draft_index().ok_or_else(|| anyhow!("draft provider unavailable"))?;
+            let (name, llm) = &self.providers[index];
             let usage = llm.complete(self.prompts.draft, user, 1, on_delta).await?;
             return Ok(Routed { usage, provider: name.clone() });
         }
 
         let healthy: Vec<_> = self.providers.iter().filter(|(_, llm)| llm.available()).collect();
         // Everyone is cooling down: try them all anyway, a cooldown may be over by now.
-        let order = if healthy.is_empty() { self.providers.iter().collect() } else { healthy };
+        let order = if healthy.is_empty() { self.providers.iter().filter(|(_, llm)| !llm.health().disabled).collect() } else { healthy };
+        if order.is_empty() { return Err(anyhow!("All translation routes refused access. Stop and restart recording to retry.")); }
         let mut errors = Vec::with_capacity(order.len());
         for (i, (name, llm)) in order.iter().enumerate() {
             let attempts = if i + 1 == order.len() { LAST_RESORT_ATTEMPTS } else { 1 };

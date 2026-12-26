@@ -30,3 +30,7 @@ panic = "abort"
 
 [dev-dependencies]
 tokio = { version = "1.54.2", features = ["test-util", "macros", "rt"] }
+
+# Records every app's audio, not only audio sent straight to the output device. See vendor/cpal/XUAN-PATCH.md.
+[patch.crates-io]
+cpal = { path = "vendor/cpal" }

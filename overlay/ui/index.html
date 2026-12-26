@@ -147,6 +147,10 @@
   .stepper button:disabled { opacity: 0.3; pointer-events: none; }
   .choice { display: flex; padding: 2px; border-radius: 7px; background: var(--hover); }
   .choice button { height: 24px; padding: 0 8px; border-radius: 5px; font-size: 11.5px; color: var(--dim); transition: background 0.14s var(--ease), color 0.14s var(--ease); }
+  #engine { flex-shrink: 0; }
+  #engine button { padding: 0 6px; }
+  #engine button:disabled { cursor: default; }
+  #engine button:disabled[aria-pressed=false] { opacity: .5; }
   .choice button:hover { color: var(--text); }
   .choice button[aria-pressed=true] { background: rgb(var(--ink) / 0.14); color: var(--text); }
   .switch { position: relative; width: 28px; height: 16px; border-radius: 8px; background: rgb(var(--ink) / 0.16); transition: background 0.2s var(--ease); flex-shrink: 0; }
@@ -252,7 +256,7 @@
   .caption-text { text-align: center; }
   #cap-src { color: var(--dim); font-size: calc(13px * var(--text-scale)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #cap-dst { margin-top: 2px; font-size: calc(20px * var(--text-scale)); font-weight: 500; line-height: 1.28; letter-spacing: -0.01em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-  #cap-dst.draft { color: rgb(var(--ink) / 0.6); }
+  #cap-dst.draft, .dst.draft { color: rgb(var(--ink) / 0.6); }
   #cap-dst:empty::after { content: "Ready when you are"; color: var(--dim); }
   body.no-src #cap-src { display: none; }
   .caption-tools { display: flex; justify-content: flex-end; opacity: 0; transition: opacity 0.16s var(--ease); }
@@ -293,6 +297,11 @@
   </header>
 
   <div class="menu" id="menu" role="menu">
+    <div>Engine <span class="choice" id="engine" role="group" aria-label="Speech and translation engine">
+      <button data-engine="openrouter" aria-pressed="false" disabled>OpenRouter</button>
+      <button data-engine="hybrid" aria-pressed="false" disabled>Hybrid</button>
+      <button data-engine="elevenlabs" aria-pressed="false" disabled>Original</button>
+    </span></div>
     <div>Text size <span class="stepper"><button id="smaller" title="Smaller text (⌘−)">−</button><output id="scale">100%</output><button id="bigger" title="Bigger text (⌘+)">+</button></span></div>
     <div>Appearance <span class="choice" id="theme"><button data-theme="system" aria-pressed="true">Auto</button><button data-theme="light" aria-pressed="false">Light</button><button data-theme="dark" aria-pressed="false">Dark</button></span></div>
     <button id="source" role="menuitemcheckbox" aria-checked="true">Show original speech <span class="switch"></span></button>
@@ -410,10 +419,11 @@ function caption() {
   if (!document.body.classList.contains("caption")) return;
   const speaking = live.classList.contains("show");
   const source = speaking ? liveSrc.textContent : newest?.src.textContent ?? "";
-  const translation = speaking ? liveDst.textContent || "…" : newest?.text.data || (newest ? "…" : emptyMessage()[0]);
+  const translation = phase === "paused" ? $("status").textContent :
+    speaking ? liveDst.textContent || "…" : newest?.text.data || (newest ? "…" : emptyMessage()[0]);
   if ($("cap-src").textContent !== source) $("cap-src").textContent = source;
   if ($("cap-dst").textContent !== translation) $("cap-dst").textContent = translation;
-  $("cap-dst").classList.toggle("draft", speaking);
+  $("cap-dst").classList.toggle("draft", speaking || !!newest?.dst.classList.contains("draft"));
 }
 
 // ---- recording state ----
@@ -449,9 +459,9 @@ function setRunning(on, detail) {
     timer = setInterval(clock, 1000);
   }
   if (on) {
-    phase = detail === "listening" ? "listening" : "connecting";
+    phase = detail.startsWith("Paused for ") ? "paused" : detail === "listening" ? "listening" : "connecting";
     if (phase === "listening") clock();
-    else $("status").textContent = "Connecting…";
+    else $("status").textContent = detail.startsWith("Paused for ") ? detail : "Connecting…";
   } else {
     phase = "idle";
     clearInterval(timer);
@@ -459,6 +469,7 @@ function setRunning(on, detail) {
     live.classList.remove("show");
   }
   running = on;
+  paintEngine();
   $("panel").classList.toggle("live", on);
   $("panel").classList.toggle("recording", on);
   $("record-label").textContent = on ? "Stop" : "Record";
@@ -468,7 +479,45 @@ function setRunning(on, detail) {
   caption();
 }
 
+let engineState, switching = false;
+function paintEngine() {
+  if (!engineState) return;
+  const { selected, switchable, available } = engineState;
+  for (const button of $("engine").querySelectorAll("button")) {
+    const active = button.dataset.engine === selected;
+    button.setAttribute("aria-pressed", active);
+    const configured = available ? available.includes(button.dataset.engine) : active || switchable;
+    button.disabled = running || phase !== "idle" || switching || !configured;
+    button.title = running ? "Stop recording to switch engines" :
+      !configured ? "Add this engine’s keys to .env and restart Xuan" :
+      button.dataset.engine === "openrouter" ? "OpenRouter speech and translation" :
+      button.dataset.engine === "hybrid" ? "ElevenLabs speech + OpenRouter translation" : "ElevenLabs speech + direct translators";
+  }
+}
+$("engine").onclick = async (event) => {
+  const button = event.target.closest("button");
+  if (!button || button.disabled || button.dataset.engine === engineState?.selected) return;
+  switching = true;
+  paintEngine();
+  try {
+    await invoke("select_engine", {engine: button.dataset.engine});
+  } catch (error) {
+    handlers.error({message: String(error)});
+  } finally {
+    switching = false;
+    paintEngine();
+  }
+};
 const handlers = {
+  engine: (state) => {
+    if (engineState && engineState.selected !== state.selected) {
+      latencies.length = 0;
+      latest = null;
+      renderHealth({ providers: [], warnings: [] });
+    }
+    engineState = state;
+    paintEngine();
+  },
   status: ({ running: on, detail }) => setRunning(on, detail),
   partial: ({ text }) => {
     liveSrc.textContent = text;
@@ -481,7 +530,17 @@ const handlers = {
     liveDst.textContent = text;
     contentChanged();
   },
-  committed: ({ id, zh }) => { row(id).src.textContent = zh; contentChanged(); },
+  committed: ({ id, zh }) => {
+    const r = row(id);
+    r.src.textContent = zh;
+    // OpenRouter commits before clearing the live line. Keep its provisional
+    // translation readable until the final translation starts streaming.
+    if (live.classList.contains("show") && liveDst.textContent) {
+      r.text.data = liveDst.textContent;
+      r.dst.classList.add("draft");
+    }
+    contentChanged();
+  },
   speaker: ({ id, speaker }) => {
     const r = row(id), l = label(speaker);
     r.who.textContent = l.text;
@@ -491,10 +550,19 @@ const handlers = {
     group(r.el.nextElementSibling);
   },
   // Streamed translation: append to one text node, no re-layout of the row's markup.
-  delta: ({ id, text }) => { row(id).text.appendData(text); contentChanged(); },
+  delta: ({ id, text }) => {
+    const r = row(id);
+    if (r.dst.classList.contains("draft")) {
+      r.dst.classList.remove("draft");
+      r.text.data = "";
+    }
+    r.text.appendData(text);
+    contentChanged();
+  },
   translated: ({ id, en, first_token_ms, provider }) => {
     if (first_token_ms) recordLatency(first_token_ms);
     const r = row(id);
+    r.dst.classList.remove("draft");
     r.text.data = en;
     if (first_token_ms) r.ms.textContent = `${first_token_ms} ms`;
     if (provider) r.ms.title = `translated by ${provider}`;
@@ -529,7 +597,7 @@ function paintLatency() {
   }
   el.className = `latency ${latest.ms < 500 ? "good" : latest.ms < 1000 ? "ok" : "slow"}`;
   el.textContent = `${latest.ms} ms`;
-  el.title = `Time to the first translated word. Last line ${latest.ms} ms · median ${latest.median} ms over ${latencies.length} lines`;
+  el.title = `From completed transcription to first translated word. Last line ${latest.ms} ms · median ${latest.median} ms over ${latencies.length} lines`;
 }
 
 const WARNING_ICON = '<svg viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';
@@ -543,7 +611,7 @@ function renderHealth({ providers, credits, minutes_left, warnings }) {
     const el = document.createElement("span");
     el.className = `provider ${state}`;
     el.title = state === "up" ? "ready" : state === "cooling" ? `rate-limited for ${p.cooldown_secs}s` : "switched off";
-    el.append(document.createElement("i"), p.name);
+    el.append(document.createElement("i"), ({openrouter:"OpenRouter", "openrouter-groq":"OR · Groq", "openrouter-cerebras":"OR · Cerebras", "openrouter-deepseek":"OR · DeepSeek"})[p.name] || p.name);
     line.append(el);
   }
   if (credits) {
@@ -570,7 +638,9 @@ function renderHealth({ providers, credits, minutes_left, warnings }) {
   paintLatency();
 }
 
-listen("xuan://event", ({ payload }) => handlers[payload.type]?.(payload));
+listen("xuan://event", ({ payload }) => handlers[payload.type]?.(payload)).then(() => {
+  invoke("engine").then(handlers.engine);
+});
 invoke("is_running").then((on) => {
   if (on !== running) setRunning(on, on ? "listening" : "idle");
 });
@@ -578,10 +648,11 @@ invoke("is_reversed").then(setDirection);
 
 // ---- controls ----
 function toggleRecord() {
-  if ($("record").classList.contains("busy")) return;
+  if (switching || $("record").classList.contains("busy")) return;
   $("record").classList.add("busy");
   $("caption-record").classList.add("busy");
   phase = running ? "stopping" : "starting";
+  paintEngine();
   if (!running) {
     clearTranscript();
     const warning = $("cap-warning");

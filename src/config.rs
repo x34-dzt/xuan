@@ -16,7 +16,29 @@ pub struct Config {
     pub drafts: DraftConfig,
 }
 
+/// A complete speech and translation route. Never mix credentials across engines.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Engine {
+    ElevenLabs,
+    OpenRouter,
+    Hybrid,
+}
+
+impl Engine {
+    pub const ALL: [Self; 3] = [Self::OpenRouter, Self::Hybrid, Self::ElevenLabs];
+
+    pub fn uses_elevenlabs(self) -> bool {
+        self != Self::OpenRouter
+    }
+
+    pub fn uses_openrouter_translation(self) -> bool {
+        self != Self::ElevenLabs
+    }
+}
+
 pub struct SttConfig {
+    pub engine: Engine,
     pub endpoint: String,
     /// REST API base, for the credit balance.
     pub api_base: String,
@@ -88,6 +110,8 @@ pub struct LlmConfig {
     pub include_reasoning: Option<bool>,
     /// `None` sends no limit, so every model uses its own maximum output.
     pub max_tokens: Option<u32>,
+    /// Optional provider pin for OpenRouter; fallback stays inside Xuan.
+    pub openrouter_provider: Option<String>,
 }
 
 impl LlmConfig {
@@ -120,6 +144,7 @@ impl LlmConfig {
                 .transpose()
                 .with_context(|| format!("invalid {}", var("MAX_TOKENS")))?,
             provider,
+            openrouter_provider: None,
         })
     }
 }
@@ -142,37 +167,100 @@ pub struct ContextConfig {
 
 impl Config {
     pub fn from_env() -> Result<Self> {
+        let engine = match env::var("XUAN_ENGINE")
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase()
+            .as_str()
+        {
+            "openrouter" => Engine::OpenRouter,
+            "elevenlabs" => Engine::ElevenLabs,
+            "hybrid" => Engine::Hybrid,
+            "" if required("OPENROUTER_API_KEY").is_ok() => Engine::OpenRouter,
+            "" => Engine::ElevenLabs,
+            _ => anyhow::bail!("XUAN_ENGINE must be openrouter, hybrid or elevenlabs"),
+        };
+        Self::for_engine(engine)
+    }
+
+    pub fn for_engine(engine: Engine) -> Result<Self> {
+        let openrouter = engine == Engine::OpenRouter;
         let max_segment = or("MAX_SEGMENT_SECS", 20.0_f32)?;
         let pair: LanguagePair = env::var("LANGUAGE_PAIR").map_or(Ok(LanguagePair::ZhEn), |v| v.parse())?;
+        let (endpoint, api_base, api_key, model) = if openrouter {
+            let base = or("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1".to_owned())?;
+            (
+                format!("{}/audio/transcriptions", base.trim_end_matches('/')),
+                base,
+                required("OPENROUTER_API_KEY")?,
+                or("OPENROUTER_STT_MODEL", "qwen/qwen3-asr-1.7b".to_owned())?,
+            )
+        } else {
+            (
+                or(
+                    "ELEVENLABS_STT_URL",
+                    "wss://api.elevenlabs.io/v1/speech-to-text/realtime".to_owned(),
+                )?,
+                or("ELEVENLABS_API_URL", "https://api.elevenlabs.io".to_owned())?,
+                required("ELEVENLABS_API_KEY")?,
+                or("ELEVENLABS_STT_MODEL", "scribe_v3_live".to_owned())?,
+            )
+        };
+        let translators = if engine.uses_openrouter_translation() {
+            let limit = or("OPENROUTER_MAX_TOKENS", 256u32)?;
+            anyhow::ensure!(limit > 0, "OPENROUTER_MAX_TOKENS must be positive");
+            let base = or("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1".to_owned())?;
+            let key = required("OPENROUTER_API_KEY")?;
+            let make = |name: &str, model: String, provider: Option<&str>, reasoning_effort: Option<String>| LlmConfig {
+                provider: name.into(),
+                base_url: base.clone(),
+                api_key: key.clone(),
+                model,
+                reasoning_effort,
+                include_reasoning: None,
+                max_tokens: Some(limit),
+                openrouter_provider: provider.map(str::to_owned),
+            };
+            if let Ok(model) = env::var("OPENROUTER_MODEL_NAME") {
+                vec![make("openrouter", model, None, Some(or("OPENROUTER_REASONING_EFFORT", "none".to_owned())?))]
+            } else {
+                vec![
+                    make("openrouter-groq", "meta-llama/llama-3.3-70b-instruct".into(), Some("groq"), None),
+                    make("openrouter-cerebras", "qwen/qwen3.8-27b".into(), Some("cerebras"), Some("none".into())),
+                    make("openrouter-deepseek", "deepseek/deepseek-v4.1-flash-1214".into(), None, Some("none".into())),
+                ]
+            }
+        } else {
+            let primary = or("TRANSLATE_PROVIDER", "groq".to_owned())?;
+            let fallback = env::var("TRANSLATE_FALLBACK").unwrap_or_default();
+            std::iter::once(primary.as_str())
+                .chain(fallback.split(',').filter(|p| !p.trim().is_empty()))
+                .map(LlmConfig::from_env)
+                .collect::<Result<_>>()?
+        };
+        let draft_provider = if engine.uses_openrouter_translation() {
+            translators.first().map(|llm| llm.provider.clone())
+        } else {
+            env::var("DRAFT_PROVIDER").ok().filter(|p| !p.is_empty())
+        };
         Ok(Self {
             port: or("PORT", 7878)?,
             pair,
             stt: SttConfig {
-                endpoint: or(
-                    "ELEVENLABS_STT_URL",
-                    "wss://api.elevenlabs.io/v1/speech-to-text/realtime".to_owned(),
-                )?,
-                api_base: or("ELEVENLABS_API_URL", "https://api.elevenlabs.io".to_owned())?,
-                api_key: required("ELEVENLABS_API_KEY")?,
-                model: or("ELEVENLABS_STT_MODEL", "scribe_v3_live".to_owned())?,
+                engine,
+                endpoint,
+                api_base,
+                api_key,
+                model,
                 language: or("SOURCE_LANGUAGE", pair.source_code().to_owned())?,
-                diarize: or("DIARIZE", true)?,
-                vad_silence_secs: or("VAD_SILENCE_SECS", 0.4)?,
+                diarize: !openrouter && or("DIARIZE", true)?,
+                vad_silence_secs: or("VAD_SILENCE_SECS", if openrouter { 0.25 } else { 0.4 })?,
                 turn_gap: secs(or("TURN_GAP_SECS", 1.0)?),
                 sentence_commit_after: secs(or("SENTENCE_COMMIT_AFTER_SECS", 8.0)?),
                 max_segment: (max_segment > 0.0).then(|| secs(max_segment)),
             },
-            translators: {
-                // TRANSLATE_PROVIDER is the primary; TRANSLATE_FALLBACK is a comma-separated
-                // list tried in order when the ones before are rate-limited or down.
-                let primary = or("TRANSLATE_PROVIDER", "groq".to_owned())?;
-                let fallback = env::var("TRANSLATE_FALLBACK").unwrap_or_default();
-                std::iter::once(primary.as_str())
-                    .chain(fallback.split(',').filter(|p| !p.trim().is_empty()))
-                    .map(LlmConfig::from_env)
-                    .collect::<Result<_>>()?
-            },
-            draft_provider: env::var("DRAFT_PROVIDER").ok().filter(|p| !p.is_empty()),
+            translators,
+            draft_provider,
             drafts: DraftConfig {
                 enabled: or("LIVE_DRAFTS", true)?,
                 min_new_chars: or("DRAFT_MIN_NEW_CHARS", pair.draft_min_new_chars())?,
@@ -191,7 +279,10 @@ fn secs(s: f32) -> Duration {
 }
 
 fn required(name: &str) -> Result<String> {
-    env::var(name).with_context(|| format!("{name} is missing from .env"))
+    env::var(name)
+        .ok()
+        .filter(|v| !v.trim().is_empty())
+        .with_context(|| format!("{name} is missing from .env"))
 }
 
 fn or<T: FromStr>(name: &str, default: T) -> Result<T>

@@ -56,7 +56,7 @@ pub async fn run(mut events: Receiver<Event>) {
         };
         match event {
             Event::Status { running, detail } => {
-                if running && detail.as_ref() != "listening" {
+                if running && detail.as_ref() != "listening" && !detail.starts_with("Paused for ") {
                     pending.clear();
                     next = 0;
                     stats = Stats::default();
@@ -102,7 +102,7 @@ pub async fn run(mut events: Receiver<Event>) {
                 }
                 shown_warnings = now;
             }
-            Event::Draft { .. } | Event::Partial { .. } | Event::Delta { .. } => {}
+            Event::Engine { .. } | Event::Draft { .. } | Event::Partial { .. } | Event::Delta { .. } => {}
         }
     }
 }

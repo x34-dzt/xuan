@@ -14,6 +14,8 @@ const routerTests = {
 };
 const report = new Map();
 let active;
+const errorPreview = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)
+    && new URLSearchParams(location.search).get("demo") === "errors";
 const ms = start => Math.round(performance.now() - start);
 const safeCode = value => typeof value === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(value) ? value : typeof value === "number" ? String(value) : "";
 function localized(node, en, zh) {
@@ -298,7 +300,37 @@ async function eleven(key, model, signal) {
         };
     });
 }
+function prepareResult(test,id,p,model,route) {
+    report.set(test,{provider:p.name,model,route:route?.provider||"default",stages:[]});
+    $(test+"-result-block")?.remove();
+    const block = el("section", "test-result");
+    block.id = test+"-result-block";
+    const title = el("h3", "test-title");
+    title.textContent = route?.title ?? p.name;
+    block.append(title);
+    $(id+"-results").append(block);
+}
+function showErrorPreview(ids) {
+    const samples = {
+        router: "HTTP 401 · 324 ms\nAuthentication failed / 认证失败\nProvider code / 服务错误码 · 401",
+        "router-cerebras": "HTTP 403 · 482 ms\nAccess forbidden / 访问被拒绝\nProvider code / 服务错误码 · 403\nUpstream provider / 上游服务 · Cerebras",
+        "router-groq": "HTTP 429 · 167 ms\nRate limit / 请求频率限制\nProvider code / 服务错误码 · 429\nRetry after / 重试等待 · 30 s",
+        "router-audio": "HTTP 402 · 520 ms\nPayment or spending limit / 付款或额度限制\nProvider code / 服务错误码 · 402\nLimit source / 限制来源 · openrouter_in_flight_budget\nReason / 原因 · in_flight_budget_exhausted\nRetry after / 重试等待 · 120 s",
+        eleven: "HTTP 403 · 285 ms\nAccess forbidden / 访问被拒绝\nProvider code / 服务错误码 · access_denied",
+        cerebras: "Browser network error (CORS, DNS, TLS or access restriction) / 浏览器网络错误，原因未确定"
+    };
+    localized($("notice"), "Simulated errors · no API requests", "模拟错误 · 无 API 请求");
+    for (const test of ids) {
+        const id = test.startsWith("router") ? "router" : test;
+        const p = providers.find(value => value.id === id);
+        const route = routerTests[test];
+        prepareResult(test,id,p,route?.model ?? p.model,route);
+        stage(test,"Result / 结果",samples[test],"",true);
+        badge(id,"fail","Check results","查看结果");
+    }
+}
 async function run(ids) {
+    if (errorPreview) { showErrorPreview(ids); return; }
     if (active) return;
     const controller = new AbortController();
     active = controller;
@@ -312,14 +344,7 @@ async function run(ids) {
             const key = $(id+"-key").value.trim();
             const route = routerTests[test];
             const model = route?.model ?? p.model;
-            report.set(test,{provider:p.name,model,route:route?.provider||"default",stages:[]});
-            $(test+"-result-block")?.remove();
-            const block = el("section", "test-result");
-            block.id = test+"-result-block";
-            const title = el("h3", "test-title");
-            title.textContent = route?.title ?? p.name;
-            block.append(title);
-            $(id+"-results").append(block);
+            prepareResult(test,id,p,model,route);
             badge(id,"running","Testing","测试中");
             const timeout = new AbortController();
             const cancel = () => timeout.abort("cancel");
@@ -349,10 +374,12 @@ async function run(ids) {
 $("all").onclick = () => run(["router","router-cerebras","router-groq","router-audio","eleven","cerebras"]);
 $("cancel").onclick = () => active?.abort("cancel");
 $("copy").onclick = async () => {
-    const result = JSON.stringify({timestamp:new Date().toISOString(),origin:"browser-direct",results:[...report.values()]},null,2);
+    const result = JSON.stringify({timestamp:new Date().toISOString(),origin:errorPreview?"localhost-simulated":"browser-direct",results:[...report.values()]},null,2);
     // Defense in depth even if a provider unexpectedly echoes an entered key.
     const redacted = [...document.querySelectorAll("input[data-credential]")].reduce((text,input)=>input.value.trim()?text.split(input.value.trim()).join("[redacted]"):text,result);
     try { await navigator.clipboard.writeText(redacted); $("notice").textContent=t("Copied","已复制"); }
     catch { $("notice").textContent=t("Clipboard unavailable","无法访问剪贴板"); }
 };
 window.addEventListener("pagehide",()=>{active?.abort("cancel");document.querySelectorAll("input[data-credential]").forEach(input=>input.value="");});
+
+if (errorPreview) showErrorPreview(["router","router-cerebras","router-groq","router-audio","eleven","cerebras"]);

@@ -459,6 +459,7 @@ mod tests {
 
     fn cfg() -> SttConfig {
         SttConfig {
+            engine: crate::config::Engine::ElevenLabs,
             endpoint: String::new(),
             api_base: String::new(),
             api_key: String::new(),

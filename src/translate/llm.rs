@@ -10,7 +10,7 @@ use std::{
     borrow::Cow,
     sync::{
         Mutex,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicU16, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -21,14 +21,14 @@ const MAX_BACKOFF: Duration = Duration::from_secs(4);
 const DEFAULT_COOLDOWN: Duration = Duration::from_secs(2);
 
 pub struct Llm {
-    http: reqwest::Client,
+    pub(super) http: reqwest::Client,
     url: String,
     cfg: LlmConfig,
     /// Until when the provider told us to slow down (its last 429's `retry-after`;
     /// hours for a daily limit).
     cooldown_until: Mutex<Option<Instant>>,
     /// Bad key or out of credit: no point asking again this session.
-    disabled: AtomicBool,
+    disabled_status: AtomicU16,
     /// Daily quota as of the last response's rate-limit headers.
     quota: Mutex<DailyQuota>,
 }
@@ -64,6 +64,7 @@ pub struct ProviderHealth {
     pub cooldown_secs: u32,
     /// Switched off after an auth or credit failure.
     pub disabled: bool,
+    pub disabled_status: Option<u16>,
     pub quota: DailyQuota,
 }
 
@@ -88,6 +89,14 @@ struct Request<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     max_completion_tokens: Option<u32>,
     stream: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    provider: Option<ProviderRoute<'a>>,
+}
+
+#[derive(Serialize)]
+struct ProviderRoute<'a> {
+    only: [&'a str; 1],
+    allow_fallbacks: bool,
 }
 
 #[derive(Serialize)]
@@ -130,7 +139,11 @@ struct Delta<'a> {
 
 impl Llm {
     pub fn new(cfg: LlmConfig) -> Result<Self> {
-        let http = reqwest::Client::builder()
+        let mut builder = reqwest::Client::builder();
+        if cfg.provider.starts_with("openrouter") {
+            builder = builder.timeout(Duration::from_secs(15));
+        }
+        let http = builder
             .tcp_nodelay(true)
             .pool_idle_timeout(None)
             .http2_keep_alive_interval(Duration::from_secs(15))
@@ -143,7 +156,7 @@ impl Llm {
             url,
             cfg,
             cooldown_until: Mutex::new(None),
-            disabled: AtomicBool::new(false),
+            disabled_status: AtomicU16::new(0),
             quota: Mutex::new(DailyQuota::default()),
         })
     }
@@ -154,18 +167,24 @@ impl Llm {
 
     pub fn health(&self) -> ProviderHealth {
         let cooldown = self.cooldown_until.lock().unwrap().map_or(Duration::ZERO, |t| t.saturating_duration_since(Instant::now()));
+        let disabled_status = self.disabled_status.load(Ordering::Relaxed);
         ProviderHealth {
             name: self.cfg.provider.clone(),
             cooldown_secs: cooldown.as_secs_f32().ceil() as u32,
-            disabled: self.disabled.load(Ordering::Relaxed),
+            disabled: disabled_status != 0,
+            disabled_status: (disabled_status != 0).then_some(disabled_status),
             quota: *self.quota.lock().unwrap(),
         }
     }
 
     /// False while rate-limited or after an auth/credit failure.
     pub fn available(&self) -> bool {
-        !self.disabled.load(Ordering::Relaxed)
+        self.disabled_status.load(Ordering::Relaxed) == 0
             && self.cooldown_until.lock().unwrap().is_none_or(|t| Instant::now() >= t)
+    }
+
+    pub fn reset_session(&self) {
+        self.disabled_status.store(0, Ordering::Relaxed);
     }
 
     /// Opens the TLS connection ahead of time so the first sentence doesn't pay for the handshake.
@@ -193,6 +212,7 @@ impl Llm {
             include_reasoning: self.cfg.include_reasoning,
             max_completion_tokens: self.cfg.max_tokens,
             stream: true,
+            provider: self.cfg.openrouter_provider.as_deref().map(|provider| ProviderRoute { only: [provider], allow_fallbacks: false }),
         };
         let resp = self.send_with_retries(&body, attempts).await?;
 
@@ -237,13 +257,14 @@ impl Llm {
                         .get(RETRY_AFTER)
                         .and_then(|v| v.to_str().ok()?.parse::<f32>().ok())
                         .map(Duration::from_secs_f32);
-                    let error = anyhow!("{status}: {}", resp.text().await.unwrap_or_default());
+                    let raw = resp.text().await.unwrap_or_default();
+                    let error = anyhow!("{status}: {}", safe_provider_error(&raw, Some(status)));
                     if status == StatusCode::TOO_MANY_REQUESTS {
                         let wait = retry_after.unwrap_or(DEFAULT_COOLDOWN);
                         *self.cooldown_until.lock().unwrap() = Some(Instant::now() + wait);
                     }
                     if account_problem(status) {
-                        self.disabled.store(true, Ordering::Relaxed);
+                        self.disabled_status.store(status.as_u16(), Ordering::Relaxed);
                     }
                     if !retryable(status) {
                         return Err(error);
@@ -271,6 +292,32 @@ fn account_problem(status: StatusCode) -> bool {
     matches!(status.as_u16(), 401..=403)
 }
 
+/// Upstream errors can contain HTML, user IDs, prompts or credentials.
+fn safe_provider_error(raw: &str, status: Option<StatusCode>) -> String {
+    let value: serde_json::Value = serde_json::from_str(raw).unwrap_or_default();
+    let error = value.get("error").unwrap_or(&value);
+    let code = error["code"].as_u64().filter(|code| (400..=599).contains(code));
+    let effective = status.map(|status| u64::from(status.as_u16())).or(code);
+    let lower = raw.to_ascii_lowercase();
+    let reason = if lower.contains("security service") || lower.contains("cloudflare") || lower.contains("access denied") {
+        "upstream security or access restriction"
+    } else {
+        match effective {
+            Some(401) => "authentication rejected",
+            Some(402) => "payment or spending limit",
+            Some(403) => "access forbidden",
+            Some(429) => "rate limited",
+            Some(500..=599) => "upstream service error",
+            _ if lower.contains("rate limit") => "rate limited",
+            _ => "provider request failed",
+        }
+    };
+    if status.is_none() && let Some(code) = effective {
+        return format!("HTTP {code}: {reason}");
+    }
+    reason.into()
+}
+
 /// Handles one SSE line; returns the usage if this line carried it.
 fn handle_line(line: &[u8], on_delta: &mut impl FnMut(&str)) -> Result<Option<Usage>> {
     let Some(data) = line.strip_prefix(b"data:") else { return Ok(None) };
@@ -280,7 +327,7 @@ fn handle_line(line: &[u8], on_delta: &mut impl FnMut(&str)) -> Result<Option<Us
     }
     let chunk: StreamChunk = serde_json::from_slice(data)?;
     if let Some(err) = chunk.error {
-        bail!("{err}");
+        bail!("{}", safe_provider_error(&err.to_string(), None));
     }
     for content in chunk.choices.into_iter().filter_map(|c| c.delta.content) {
         if !content.is_empty() {
@@ -366,6 +413,15 @@ mod tests {
         assert!(account_problem(StatusCode::PAYMENT_REQUIRED));
         assert!(account_problem(StatusCode::FORBIDDEN));
         assert!(!account_problem(StatusCode::TOO_MANY_REQUESTS));
+    }
+
+    #[test]
+    fn upstream_security_error_never_exposes_the_raw_body() {
+        let body = r#"{"error":{"code":403,"message":"website is using a security service","metadata":{"raw":"private-user-id"}}}"#;
+        let message = safe_provider_error(body, Some(StatusCode::FORBIDDEN));
+        assert_eq!(message, "upstream security or access restriction");
+        assert!(!message.contains("private-user-id"));
+        assert_eq!(safe_provider_error(body, None), "HTTP 403: upstream security or access restriction");
     }
 
     #[test]

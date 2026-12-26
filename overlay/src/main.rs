@@ -6,7 +6,7 @@
 use std::{path::Path, sync::{Arc, Mutex}};
 use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, State, WebviewWindow};
 use tokio::sync::broadcast::error::RecvError;
-use xuan::config::{Config, LanguagePair};
+use xuan::config::{Config, Engine, LanguagePair};
 use xuan::session::{App, Controller, Source};
 
 /// Gap between the overlay and the screen edges, in logical pixels.
@@ -30,6 +30,18 @@ async fn stop(controller: State<'_, Arc<Controller>>) -> Result<(), ()> {
 #[tauri::command]
 fn is_running(controller: State<'_, Arc<Controller>>) -> bool {
     controller.is_running()
+}
+
+#[tauri::command]
+async fn engine(controller: State<'_, Arc<Controller>>) -> Result<xuan::event::Event, ()> {
+    // The webview requests its initial state after subscribing to pipeline events.
+    controller.prepare();
+    Ok(controller.engine())
+}
+
+#[tauri::command]
+async fn select_engine(controller: State<'_, Arc<Controller>>, engine: Engine) -> Result<(), String> {
+    controller.select(engine).map_err(|e| e.to_string())
 }
 
 struct OverlaySettings {
@@ -122,18 +134,12 @@ fn main() -> anyhow::Result<()> {
     tauri::Builder::default()
         .manage(controller)
         .manage(settings)
-        .invoke_handler(tauri::generate_handler![start, stop, is_running, is_reversed, set_overlay_mode])
+        .invoke_handler(tauri::generate_handler![start, stop, is_running, is_reversed, engine, select_engine, set_overlay_mode])
         .setup(move |tauri_app| {
             let window = tauri_app.get_webview_window("main").expect("main window is in tauri.conf.json");
             place_top_right(&window)?;
             window.show()?;
             forward_events(tauri_app.handle().clone(), &app);
-            let app = app.clone();
-            tauri::async_runtime::spawn(async move {
-                app.llm.warm_up().await;
-                // Fill the status bar before the first recording.
-                xuan::health::report_once(&app).await;
-            });
             Ok(())
         })
         .run(tauri::generate_context!())?;

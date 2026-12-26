@@ -2,7 +2,7 @@
 
 What the code can't tell you: why things are the way they are, what was measured, what
 broke and how it was fixed, and what's still open. For layout and commands, read
-`../../AGENTS.md` and `../README.md` first. Last updated 20 Dec 2026.
+`../../AGENTS.md` and `../README.md` first. Last updated 25 Dec 2026.
 
 ## Development priorities
 
@@ -20,7 +20,8 @@ broke and how it was fixed, and what's still open. For layout and commands, read
 | Windows x86-64 | Release executable and local ZIP built; live Windows runtime verification pending |
 | Overlay | Transcript and caption modes, light/dark/system themes, source visibility and text scale |
 | Diagnostics | Capture, STT and connection diagnostics written to local platform log files |
-| Tests | 38 unit tests passed on December 20; two integration tests blocked by sandbox socket permissions |
+| OpenRouter | One key for clip transcription and streamed translation. Synthetic English and Mandarin WAVs transcribed and translated successfully. |
+| Tests | 50 unit tests and 7 integration tests passed on December 26, including loopback sockets. |
 
 The latest overlay, packaging, diagnostics, and website changes are local working-tree
 changes. Build artifacts and local plans are ignored. The old overlay image has been
@@ -38,7 +39,13 @@ replaced with high-resolution screenshots of the actual renderer using example e
 - `./package-macos.sh --offline` generates a locally signed macOS ZIP in `dist/` with
   the current icon and example configuration. Diagnostic paths are documented in the README.
 
-## Decisions and why
+## OpenRouter engine
+
+December 26: Xuan has three engine modes. Full OpenRouter uses Qwen3 ASR clip uploads with OpenRouter translation. Hybrid uses ElevenLabs realtime speech and the same OpenRouter translators. Original uses ElevenLabs with the direct configured translator list. OpenRouter translation defaults to Groq-hosted Llama 3.3 70B, with Cerebras-hosted Qwen 3.8 27B fallback, both pinned with upstream fallback disabled. Regular DeepSeek V4.1 Flash is an additional final fallback to recover from provider security-block errors on the pinned routes. Errors now report status without raw upstream response bodies, and previews can use an available alternate OpenRouter route. Drafts prefer Groq. Explicit OPENROUTER_MODEL_NAME still overrides the default route. A remote connectivity test returned an ElevenLabs transcript and an opaque browser network error from direct Cerebras. Hybrid passed a live local WAV run (682 ms first translation token), original passed (406 ms), full OpenRouter received an in-flight speech budget 402 with a 120-second Retry-After. The regression test verifies separate ElevenLabs/OpenRouter credentials and pinned translator failover.
+
+See [the comparison and setup guide](OPENROUTER.md). `Config::for_engine` isolates credentials. `Controller` shares the event bus across configured apps and allows changes only while idle. `src/openrouter.rs` submits bounded 16 kHz WAVs to the transcription API. Its provisional and committed transcripts reuse the same draft, context and streamed translation code as the original path. OpenRouter does not poll ElevenLabs for credits. Speech 402 errors are classified by limit source. See the guide for preview and retry behavior. Live WAV benchmarks reproduced an in-flight budget 402 with Retry-After set to 120 seconds. A local fake server verifies automatic recovery during live capture.
+
+## Original engine decisions
 
 **Speech to text: ElevenLabs `scribe_v3_live`.** `scribe_v2_realtime` was ~150 ms faster
 but wrote 哈喽 as "Hello" and rejects `diarize=true` (closes with `invalid_request`).
@@ -156,3 +163,7 @@ Good: natural English, tone kept, uncensored (他妈的 → "fucking"). Known we
   credits in tests. For real checks, `bench_llm` and `--file <clip.wav>` are cheap.
 - Test clips can be generated with macOS voices:
   `say -v Tingting -o a.wav --data-format=LEI16@16000 "…"` (Reed for a second speaker).
+
+## Discord microphone bridge
+
+Use `./run-discord.sh` for English-to-Simplified-Chinese microphone translation using Hybrid. Successful final translations are sent in order to the configured Discord bot destination. A configured DISCORD_CHANNEL_ID selects a server channel, including voice-channel chat; otherwise DISCORD_RECIPIENT_ID selects a bot DM. The bot identity and recipient DM were verified without sending messages. The vendored CPAL patch captures all macOS output including Discord voice-processing audio; see vendor/cpal/XUAN-PATCH.md. The microphone path is independent of system loopback. Keep Discord tokens and private ZIPs local.

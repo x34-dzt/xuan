@@ -24,6 +24,12 @@ always-on-top desktop overlay.
 
 ## How it works
 
+**OpenRouter** uses one API key for Qwen3 ASR speech recognition and streamed translation via Groq Llama 3.3 70B with Cerebras Qwen 3.8 27B and DeepSeek V4.1 Flash fallbacks. Short audio clips produce previews and final lines. This path has no speaker labels. See [setup, model comparisons and costs](docs/OPENROUTER.md).
+
+**Hybrid** uses ElevenLabs realtime speech recognition and the same OpenRouter translation routes.
+
+**Original (ElevenLabs)** uses the original pipeline shown below. The timing measurements in this section apply to that engine.
+
 ```
 system audio ──► 16 kHz chunks ──► ElevenLabs Scribe Realtime ──► sentence (text)
  (system loopback)   (every 50 ms)    (WebSocket, speaker labels)        │
@@ -41,13 +47,38 @@ system audio ──► 16 kHz chunks ──► ElevenLabs Scribe Realtime ──
 Measured on Chinese-to-English runs: translated text starts appearing about **0.8 s after someone stops talking**,
 and drafts show up while they are still speaking.
 
+## Discord microphone translation
+
+Use a bot installed in a shared Discord server and a consenting recipient.
+Set `DISCORD_BOT_TOKEN`, `ELEVENLABS_API_KEY` and `OPENROUTER_API_KEY` in
+the private workspace `.env`. Configure `DISCORD_CHANNEL_ID` to send to the
+selected server channel, including a voice channel’s chat, or use
+`DISCORD_RECIPIENT_ID` for bot DMs. A configured channel takes precedence. Run:
+
+```bash
+./run-discord.sh
+```
+
+Xuan captures the default microphone and uses Hybrid mode to translate English
+to Simplified Chinese. Completed translations are sent to the configured
+Discord destination in order. The recipient can listen to the original voice
+in Discord while reading the translated text. Press Ctrl+C to stop. Check
+macOS microphone permissions if capture fails. The ordinary subtitle overlay
+continues to capture system audio when launched separately.
+
+Run `cargo run --release -- --discord-check` to verify bot authentication and
+the intended Discord destination without sending a message. Run
+`cargo run --release -- --discord-preview` to try microphone translation
+locally without sending messages.
+
 ## Requirements
 
 - macOS 14.6 or later for system-audio capture. The x86-64 Windows desktop build also exists, with live Windows runtime verification pending.
 - Current stable Rust toolchain (`rustup`) for building from source.
-- API keys:
+- Choose among three engines.
+  - [OpenRouter](https://openrouter.ai) with a funded balance for speech and translation
   - [ElevenLabs](https://elevenlabs.io) for speech-to-text (Scribe Realtime)
-  - [Cerebras](https://cloud.cerebras.ai) and/or [Groq](https://console.groq.com) for translation
+    plus [Cerebras](https://cloud.cerebras.ai) and/or [Groq](https://console.groq.com) for translation
     (any OpenAI-compatible provider works)
 
 ## Setup
@@ -57,6 +88,8 @@ git clone git@github.com:x34-dzt/xuan.git
 cd xuan
 cp .env.example .env      # then fill in your keys
 ```
+
+With a funded OpenRouter key, set `OPENROUTER_API_KEY` in `.env`. For the original route, set `ELEVENLABS_API_KEY` and the configured translators’ keys. For Hybrid, configure both OpenRouter and ElevenLabs keys. Choose **⋯ → Engine** or the web selector while stopped. The choice lasts until exit. Set `XUAN_ENGINE` to choose the startup engine.
 
 ## Run
 
@@ -108,13 +141,16 @@ Everything is set in `.env`; [`.env.example`](.env.example) lists every option. 
 
 | Setting | Default | What it does |
 |---|---|---|
+| `XUAN_ENGINE` | `openrouter` with a key, otherwise `elevenlabs` | Startup engine for all interfaces (`openrouter`, `hybrid`, `elevenlabs`) |
+| `OPENROUTER_STT_MODEL` | `qwen/qwen3-asr-1.7b` | OpenRouter speech model |
+| `OPENROUTER_MODEL_NAME` | unset | Optional custom OpenRouter model override. Default Groq Llama 3.3 70B, Cerebras Qwen 3.8 27B and DeepSeek fallback |
 | `LANGUAGE_PAIR` | `zh-en` | `zh-en` (Chinese → English) or `en-zh` (English → Simplified Chinese) |
 | `TRANSLATE_PROVIDER` | `cerebras` in example config | Primary translator (defaults to Groq when unset) |
 | `TRANSLATE_FALLBACK` | `groq` in example config | Providers to try when the primary is rate-limited or down |
 | `DRAFT_PROVIDER` | `cerebras` in example config | Where live drafts go, so they don't spend the primary's budget |
 | `LIVE_DRAFTS` | `true` | Translate while someone is still speaking |
 | `ELEVENLABS_STT_MODEL` | `scribe_v3_live` | `scribe_v2_realtime` is ~150 ms faster but less accurate and has no speaker labels |
-| `VAD_SILENCE_SECS` | `0.4` | Pause that ends a sentence; lower is faster, higher splits less |
+| `VAD_SILENCE_SECS` | `0.25` OpenRouter, `0.4` ElevenLabs | Shorter pauses reduce latency and can split more sentences |
 
 ## Desktop builds
 
@@ -149,7 +185,7 @@ If subtitles do not appear after pressing Record, check system audio permissions
 
 ## Cost
 
-Measured on non-stop two-person dialogue:
+See the [OpenRouter budget and limits](docs/OPENROUTER.md#budget). The original engine was measured on non-stop two-person dialogue.
 
 | | Usage | Cost |
 |---|---|---|

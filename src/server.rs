@@ -35,7 +35,10 @@ async fn ws_upgrade(ws: WebSocketUpgrade, State(controller): State<Arc<Controlle
 
 async fn client(socket: WebSocket, controller: Arc<Controller>) {
     let (mut tx, mut rx) = socket.split();
-    let mut events = controller.app().events.subscribe();
+    let mut events = controller.events.subscribe();
+    if send(&mut tx, &controller.engine()).await.is_err() {
+        return;
+    }
     let running = controller.is_running();
     let hello = Event::Status { running, detail: if running { "listening" } else { "idle" }.into() };
     if send(&mut tx, &hello).await.is_err() {
@@ -53,6 +56,14 @@ async fn client(socket: WebSocket, controller: Arc<Controller>) {
                 Some(Ok(Message::Text(cmd))) => match cmd.as_str() {
                     "start" => controller.start(),
                     "stop" => controller.stop(),
+                    "openrouter" | "hybrid" | "elevenlabs" => {
+                        use xuan::config::Engine;
+                        let engine = match cmd.as_str() { "openrouter" => Engine::OpenRouter, "hybrid" => Engine::Hybrid, _ => Engine::ElevenLabs };
+                        if let Err(error) = controller.select(engine) {
+                            let _ = send(&mut tx, &controller.engine()).await;
+                            let _ = send(&mut tx, &Event::Error { message: error.to_string().into() }).await;
+                        }
+                    }
                     _ => {}
                 },
                 Some(Ok(_)) => {}

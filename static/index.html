@@ -13,7 +13,10 @@
   #status { color:var(--dim); font-size:13px; display:flex; align-items:center; gap:6px; }
   #status::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--dim); }
   #status.on::before { background:var(--accent); box-shadow:0 0 8px var(--accent); }
-  button { margin-left:auto; padding:8px 18px; border-radius:8px; border:0; font:600 14px inherit; cursor:pointer; background:var(--accent); color:#06210f; }
+  select { margin-left:auto; background:var(--line); color:var(--fg); border:0; padding:8px; border-radius:8px; }
+  select:disabled { color:var(--dim); }
+  @media(max-width:520px) { header { flex-wrap:wrap; gap:8px; padding:10px; } #status { order:1; width:100%; } }
+  button { padding:8px 18px; border-radius:8px; border:0; font:600 14px inherit; cursor:pointer; background:var(--accent); color:#06210f; }
   button.stop { background:#333; color:var(--fg); }
   main { max-width:860px; margin:0 auto; padding:16px 24px 220px; }
   .line { padding:12px 0; border-bottom:1px solid var(--line); }
@@ -32,14 +35,19 @@
 <header>
   <h1>xuan</h1>
   <span id="status">connecting…</span>
-  <button id="toggle">Start</button>
+  <select id="engine" aria-label="Speech and translation engine" disabled>
+    <option value="openrouter">OpenRouter</option>
+    <option value="hybrid">Hybrid (ElevenLabs + OpenRouter)</option>
+    <option value="elevenlabs">Original (direct providers)</option>
+  </select>
+  <button id="toggle" disabled>Start</button>
 </header>
 <main id="lines"></main>
 <div id="overlay"><div id="live-zh"></div><div id="live-en"></div></div>
 <script>
 const $ = (id) => document.getElementById(id);
 const lines = new Map();
-let running = false, ws;
+let running = false, switchable = false, ws;
 
 function speaker(id) {
   const n = /_(\d+)$/.exec(id);
@@ -71,6 +79,8 @@ function follow() {
 
 function setRunning(on, detail) {
   running = on;
+  $("engine").disabled = on || !switchable || ws?.readyState !== 1;
+  $("toggle").disabled = ws?.readyState !== 1;
   $("status").textContent = detail;
   $("status").classList.toggle("on", on);
   $("toggle").textContent = on ? "Stop" : "Start";
@@ -78,9 +88,16 @@ function setRunning(on, detail) {
 }
 
 const handlers = {
-  status({ running, detail }) {
-    if (running && detail !== "listening") { lines.clear(); $("lines").innerHTML = ""; $("live-en").textContent = ""; }
-    setRunning(running, detail);
+  engine(state) {
+    switchable = state.switchable;
+    $("engine").value = state.selected;
+    for (const option of $("engine").options) option.disabled = state.available ? !state.available.includes(option.value) : !switchable && option.value !== state.selected;
+    $("engine").disabled = running || !switchable;
+    $("engine").title = switchable ? "Switch while stopped" : "Configure another engine in .env to switch";
+  },
+  status({ running: on, detail }) {
+    if (on && !running) { lines.clear(); $("lines").innerHTML = ""; $("live-en").textContent = ""; }
+    setRunning(on, detail);
   },
   partial({ text }) { $("live-zh").textContent = text; },
   draft({ text }) { if (text) $("live-en").textContent = text; },
@@ -120,6 +137,10 @@ function connect() {
   ws.onclose = () => { setRunning(false, "disconnected, retrying…"); setTimeout(connect, 1000); };
 }
 
+$("engine").onchange = () => {
+  $("engine").disabled = true;
+  ws.send($("engine").value);
+};
 $("toggle").onclick = () => ws?.readyState === 1 && ws.send(running ? "stop" : "start");
 connect();
 </script>

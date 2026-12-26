@@ -23,3 +23,6 @@
 
 # Packaged builds (the Windows zip contains real keys)
 /dist/
+
+# Cargo registry extraction marker in the vendored CPAL source.
+/vendor/cpal/.cargo-ok

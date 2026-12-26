@@ -86,11 +86,17 @@ pub fn warnings(providers: &[ProviderHealth], credits: Option<Credits>, minutes_
         _ => String::new(),
     };
     if !providers.is_empty() && providers.iter().all(|p| p.disabled) {
-        push(Level::Error, "No translator available: check the API keys and credit".into());
+        push(Level::Error, "No translator available: check provider access, keys and credits".into());
     }
     for p in providers {
         if p.disabled {
-            push(Level::Error, format!("{} switched off (bad key or out of credit){}", p.name, instead(&p.name)));
+            let reason = match p.disabled_status {
+                Some(401) => "401 authentication",
+                Some(402) => "402 payment or spending limit",
+                Some(403) => "403 access forbidden",
+                _ => "request rejected",
+            };
+            push(Level::Error, format!("{} switched off ({reason}){}", p.name, instead(&p.name)));
         } else if p.cooldown_secs > 0 {
             let wait = if p.cooldown_secs >= 600 {
                 format!("for ~{} min (daily limit?)", p.cooldown_secs.div_ceil(60))
@@ -130,16 +136,16 @@ fn group(n: u64) -> String {
 }
 
 pub async fn fetch_credits(app: &App) -> Result<Credits> {
+    anyhow::ensure!(app.stt.engine.uses_elevenlabs(), "No ElevenLabs subscription for this engine");
     let url = format!("{}/v1/user/subscription", app.stt.api_base.trim_end_matches('/'));
     let resp = app.http.get(url).header("xi-api-key", &app.stt.api_key).send().await?.error_for_status()?;
     Ok(resp.json().await?)
 }
 
-/// Publishes a `Health` event once.
-pub async fn report_once(app: &App) {
+/// Initial status before recording.
+pub async fn snapshot(app: &App) -> Health {
     let credits = fetch_credits(app).await.ok();
-    let health = Health::new(app.llm.health(), credits, DEFAULT_CREDITS_PER_MIN);
-    app.events.emit(Event::Health(health));
+    Health::new(app.llm.health(), credits, DEFAULT_CREDITS_PER_MIN)
 }
 
 /// Runs for a session: refreshes the status bar every few seconds, the credit
@@ -157,7 +163,7 @@ pub async fn monitor(app: &App, cancel: CancellationToken) {
             _ = cancel.cancelled() => break,
             _ = tick.tick() => {}
         }
-        if last_fetch.is_none_or(|t| t.elapsed() >= CREDITS_EVERY) {
+        if app.stt.engine.uses_elevenlabs() && last_fetch.is_none_or(|t| t.elapsed() >= CREDITS_EVERY) {
             last_fetch = Some(Instant::now());
             if let Ok(c) = fetch_credits(app).await {
                 let base = *first.get_or_insert(c);
@@ -179,7 +185,7 @@ mod tests {
     use crate::translate::DailyQuota;
 
     fn provider(name: &str) -> ProviderHealth {
-        ProviderHealth { name: name.into(), cooldown_secs: 0, disabled: false, quota: DailyQuota::default() }
+        ProviderHealth { name: name.into(), cooldown_secs: 0, disabled: false, disabled_status: None, quota: DailyQuota::default() }
     }
 
     fn texts(w: &[Warning]) -> Vec<(Level, &str)> {
@@ -212,16 +218,16 @@ mod tests {
         let daily = ProviderHealth { cooldown_secs: 3 * 3600, ..provider("groq") };
         assert!(warnings(&[provider("cerebras"), daily], None, None)[0].text.contains("daily limit"));
 
-        let off = ProviderHealth { disabled: true, ..provider("cerebras") };
+        let off = ProviderHealth { disabled: true, disabled_status: Some(403), ..provider("cerebras") };
         let w = warnings(&[off, provider("groq")], None, None);
-        assert_eq!(texts(&w), [(Level::Error, "cerebras switched off (bad key or out of credit) — using groq")]);
+        assert_eq!(texts(&w), [(Level::Error, "cerebras switched off (403 access forbidden) — using groq")]);
     }
 
     #[test]
     fn everything_down_is_an_error() {
         let off = |n| ProviderHealth { disabled: true, ..provider(n) };
         let w = warnings(&[off("cerebras"), off("groq")], None, None);
-        assert_eq!(w[0].text, "No translator available: check the API keys and credit");
+        assert_eq!(w[0].text, "No translator available: check provider access, keys and credits");
     }
 
     #[test]
