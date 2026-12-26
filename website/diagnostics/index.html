@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self' blob:; connect-src 'self' https://api.elevenlabs.io wss://api.elevenlabs.io https://api.cerebras.ai https://openrouter.ai; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Xuan · API diagnostics</title>
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="diagnostics.css">
+<script type="module" src="diagnostics.js"></script>
+</head>
+<body class="diagnostics-page dark">
+<header class="top dark"><div class="wrap top-inner"><a class="brand" href="../"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="5" width="15" height="5.5" rx="2.75"/><rect x="8" y="13.5" width="15" height="5.5" rx="2.75" opacity=".45"/></svg>xuan</a><button id="language" class="btn line small" lang="zh-CN">中文</button></div></header>
+<section class="heading dark"><div class="wrap"><h1 data-en="API diagnostics" data-zh="API 连接诊断">API diagnostics</h1><p data-en="Test speech recognition and translation from your current network." data-zh="从当前网络测试语音识别和翻译服务。">Test speech recognition and translation from your current network.</p></div></section>
+<main class="diagnostic-main"><div class="wrap diagnostic-content">
+<div class="controls"><button class="btn solid small" id="all" data-en="Run all tests" data-zh="运行全部测试">Run all tests</button><button class="btn line small" id="cancel" disabled data-en="Cancel" data-zh="取消">Cancel</button><button class="btn line small" id="copy" data-en="Copy results" data-zh="复制结果">Copy results</button><span id="notice" role="status"></span></div>
+<div class="grid" id="cards"></div>
+<section class="notes"><h2 data-en="About the tests" data-zh="关于测试">About the tests</h2><p data-en="Keys stay in this tab and are sent directly to their respective providers. Test audio is a short synthetic Mandarin sentence. Requests may consume a small amount of API credit." data-zh="密钥仅保留在此标签页，并直接发送给对应服务商。测试音频为简短的合成普通话语音。测试可能消耗少量 API 额度。">Keys stay in this tab and are sent directly to their respective providers. Test audio is a short synthetic Mandarin sentence. Requests may consume a small amount of API credit.</p><p data-en="Browser network errors may be caused by CORS, DNS, TLS or provider access restrictions. If a test is inconclusive, share the copied results." data-zh="浏览器网络错误可能来自 CORS、DNS、TLS 或服务地区限制。若无法判定，请复制并分享检测结果。">Browser network errors may be caused by CORS, DNS, TLS or provider access restrictions. If a test is inconclusive, share the copied results.</p></section>
+</div></main>
+</body></html>
